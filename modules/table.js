@@ -4,14 +4,15 @@ import * as base from './base.js';
 import { aujourdhui } from './carnet.js';
 import { contenuActuel } from './contenu.js';
 import { ajouterJours, lundiDe } from '../moteur/dates.js';
-import { besoins as calculerBesoins, sportMoyen, trouver } from '../moteur/energie.js';
+import { sportMoyen, trouver } from '../moteur/energie.js';
 import { rejouer } from '../moteur/etat.js';
+import { besoinsSuivis } from '../moteur/objectif.js';
 import { apresJournee, avecRepas, prevoirJournee, remplacer, semaineRepas } from '../moteur/repas.js';
 import { cuisiner, sortir } from '../moteur/stock.js';
 import { annuler, noterEntree, partsManquantes } from '../moteur/saisie.js';
 
-/** ecart : objectif, 0 au maintien ; sans_fromage : réglage de présure le plus strict. */
-export const reglagesDe = async () => ({ ecart: 0, sans_chiffres: false, sans_fromage: false, legumes_doux: true, ...await base.reglage('repas') });
+/** sans_fromage : réglage de présure le plus strict. */
+export const reglagesDe = async () => ({ sans_chiffres: false, sans_fromage: false, legumes_doux: true, ...await base.reglage('repas') });
 export const garderReglages = async champs => base.regler('repas', { ...await reglagesDe(), ...champs });
 
 /** Les réglages que lit le moteur. Les valeurs absentes viennent du profil. */
@@ -32,7 +33,8 @@ export async function situationRepas() {
   return {
     contenu, reglages, jour, journees,
     moteur: pourMoteur(contenu, reglages),
-    besoins: calculerBesoins(contenu.profil, sportMoyen(contenu, contenu.profil, semaine), reglages.ecart),
+    // l'objectif accepté et les limites viennent des mesures, jamais d'un réglage
+    besoins: besoinsSuivis(contenu.profil, sportMoyen(contenu, contenu.profil, semaine), { mesures: await base.tout('mesures'), jour }),
     stock: await base.tout('stock'),
     placard: await base.tout('placard'),
     mange: journees.filter(j => j.id >= ajouterJours(lundiDe(jour), -7)).flatMap(j => Object.values(j.mange ?? {})),
@@ -48,7 +50,7 @@ export async function majJournee(jour, champs) {
   return base.ecrire('journees', { ...actuelle, ...champs, id: jour, jour });
 }
 
-const cle = (s, type) => JSON.stringify([type, s.contenu.version, s.reglages.ecart, s.moteur, Math.round(s.besoins.cible)]);
+const cle = (s, type) => JSON.stringify([type, s.contenu.version, s.moteur, Math.round(s.besoins.cible)]);
 
 /**
  * Le menu d'un jour : celui qui est gardé s'il tient encore, sinon un nouveau. Il n'est pas enregistré ici.

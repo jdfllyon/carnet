@@ -241,3 +241,24 @@ a { color: var(--vert); }
 .jours li { display: block; }
 .jours li::before { content: none; }
 textarea { font: inherit; width: 100%; padding: 8px; color: var(--encre); background: var(--papier); border: 1.5px solid var(--trait); border-radius: 12px; }
+
+/* Suivi */
+.graphe { display: block; width: 100%; height: auto; overflow: visible; -webkit-tap-highlight-color: transparent; }
+.graphe text { font-size: 11px; fill: var(--doux); font-variant-numeric: tabular-nums; }
+.graphe .grille { stroke: var(--trait); stroke-width: 1; }
+.graphe .repere { stroke: var(--doux); stroke-width: 1; stroke-dasharray: 3 3; }
+.graphe .trait { fill: none; stroke: var(--vert); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.graphe .point { fill: var(--vert); stroke: var(--feuille); stroke-width: 1.5; }
+.graphe .point.discret { fill: var(--doux); }
+.graphe .choisi .point { stroke: var(--encre); stroke-width: 2.5; }
+.graphe .cible { fill: transparent; }
+.lecture { min-height: 1.45em; }
+details summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--doux); }
+.faits { display: grid; }
+.faits > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--trait); }
+.faits > div:first-child { border-top: 0; }
+.faits dt { color: var(--doux); }
+.faits dd { display: grid; }
+.proposition { padding-top: 12px; border-top: 3px solid var(--saison); }
+.cases label { display: flex; gap: 12px; align-items: center; min-height: 48px; }
+.cases input { width: 24px; height: 24px; accent-color: var(--vert); }

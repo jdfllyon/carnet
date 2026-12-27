@@ -1,6 +1,9 @@
 // Réglages des repas : ce que le moteur a le droit de proposer.
 
 import { carte, choix, compteur, el } from '../modules/elements.js';
+import * as base from '../modules/base.js';
+import { aujourdhui } from '../modules/carnet.js';
+import { objectifDe } from '../moteur/objectif.js';
 import { garderReglages, reglagesDe } from '../modules/table.js';
 import { reglagesRepas } from '../moteur/repas.js';
 
@@ -11,12 +14,13 @@ export async function formulaireRepas(contenu, rafraichir) {
   if (!contenu.recettes?.length) return null;
   const r = await reglagesDe();
   const lus = reglagesRepas(contenu, r);
+  const { ecart } = objectifDe(await base.tout('mesures'), aujourdhui());
   const garder = async champs => { await garderReglages(champs); await rafraichir(); };
   const ligne = (titre, ...enfants) => el('div', { class: 'pile' }, el('h3', {}, titre), ...enfants);
 
   return carte('Repas',
-    ligne('Objectif', choix('Objectif', [[0, 'Maintien']], r.ecart, () => {}),
-      el('p', { class: 'doux' }, 'Une baisse des calories ne s’ouvrira qu’avec le suivi du tour de taille.')),
+    ligne('Objectif', el('p', {}, ecart < 0 ? `${Math.round(-ecart * 100)} % de moins` : 'Maintien'),
+      el('p', { class: 'doux' }, 'Il se propose dans le Suivi, à partir du tour de taille et du poids, et attend ton accord.')),
     ligne('Œufs par semaine, au plus', compteur('Œufs', lus.oeufs_max, v => garder({ oeufs_max: v }), { max: 7 })),
     ligne('Portions de soja par semaine, au plus', compteur('Soja', lus.soja_max, v => garder({ soja_max: v }), { max: 7 })),
     ligne('Fromages', choix('Fromages', [[false, 'Présure à vérifier'], [true, 'Aucun']], r.sans_fromage, v => garder({ sans_fromage: v }))),

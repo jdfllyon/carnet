@@ -17,6 +17,7 @@ const ECRANS = {   // plein : sans les onglets, pendant une séance
   stock: { charger: () => import('./ecrans/stock.js'), sous: 'repas' },
   courses: { charger: () => import('./ecrans/courses.js'), sous: 'repas' },
   placard: { charger: () => import('./ecrans/placard.js'), sous: 'repas' },
+  suivi: { charger: () => import('./ecrans/suivi.js'), onglet: 'Suivi' },
   demain: { charger: () => import('./ecrans/demain.js'), sous: 'aujourdhui' },
   avant: { charger: () => import('./ecrans/avant.js'), plein: true },
   premier: { charger: () => import('./ecrans/premier.js'), plein: true },
