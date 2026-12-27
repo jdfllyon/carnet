@@ -171,9 +171,10 @@ describe('test de rameur', () => {
   });
   test('reprise longue, seconde semaine : seulement si un rameur y est déjà fait', () => {
     const sem = seance => semaine(9, { mode: 'reprise', rang: 2, genre: 'longue', places: [{ genre: 'endurance', seance }, { genre: 'endurance', seance: null }] });
-    const essai = seance => choisir(etatAvec([recent('E4', 'technique', { duree_s: 1800 })], { sem: sem(seance), testDu: true }));
+    const essai = (seance, faites = 4) => choisir(etatAvec([recent('E4', 'technique', { duree_s: 1800 })], { sem: sem(seance), testDu: true, faites }));
     assert.equal(essai(null).test, false);
     assert.deepEqual([essai('x').test, essai('x').duree_s, essai('x').ecart_cran], [true, 2100, 0]);
+    assert.equal(essai('x', 2).facile, true);
   });
 });
 

@@ -60,6 +60,9 @@ describe('progression', () => {
     assert.deepEqual(proposer(apres([{ exercices: HAUT }])), []);
     assert.deepEqual(proposer(apres([{ exercices: HAUT }, { exercices: MOYEN }, { exercices: HAUT }]), { jour: J[3] }), []);
   });
+  test('un passage sous la fourchette efface la réussite d’avant', () => {
+    assert.deepEqual(proposer(apres([{ exercices: HAUT }, { exercices: BAS }, { exercices: HAUT }]), { jour: J[3] }), []);
+  });
   test('des courbatures gênantes après le second passage l’annulent', () => {
     assert.deepEqual(proposer(apres([{ exercices: HAUT }, { exercices: HAUT }]), { courbatures: { pectoraux: 'genantes' } }), []);
   });

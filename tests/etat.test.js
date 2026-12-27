@@ -95,6 +95,14 @@ describe('retour après un arrêt', () => {
     for (const n of [8, 14]) assert.deepEqual([apres(3, n).suivant, apres(3, n).reprise], [4, null]);
     for (const n of [15, 28, 29, 92]) assert.deepEqual([apres(3, n).suivant, apres(3, n).reprise, apres(3, n).semaine], [1, null, null]);
   });
+  test('la semaine 4 finie suit encore la règle du début, la semaine 5 non', () => {
+    assert.deepEqual([apres(4, 20).suivant, apres(4, 20).reprise], [1, null]);
+    assert.deepEqual([apres(5, 20).suivant, apres(5, 20).reprise.base], [6, 5]);
+  });
+  test('semaine 13 interrompue par une longue absence : reprise, puis entretien', () => {
+    const e = etat([...semainesFaites(12), muscu(j(84), 'A')], j(84 + 40));
+    assert.deepEqual([e.mode, e.reprise], ['entretien', { base: 13, genre: 'longue', rang: 1 }]);
+  });
   test('le retour en semaine 1 remet les pompes à la première étape', () => {
     const e = etat(semainesFaites(3), j(17 + 15), [{ id: 'p', jour: j(18), heure: '20:00:00', type: 'position', ex: 'pompes', position: 1 }]);
     assert.deepEqual([e.suivant, e.exercices.pompes.position], [1, 0]);

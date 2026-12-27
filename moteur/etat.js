@@ -121,10 +121,8 @@ function traiterArret(contenu, e, jour) {
     for (const x of Object.values(e.exercices)) Object.assign(x, { position: 0, reussis: 0, sous: 0, attente: null, derniers: null });
     return;
   }
-  if (!e.reprise) {
-    if (e.semaine) e.suivant = e.semaine.numero;
-    e.reprise = { base: e.mode === 'programme' ? commence : null };
-  }
+  // e.suivant est encore le numéro de la semaine interrompue : il n'avance qu'à la clôture.
+  if (!e.reprise) e.reprise = { base: e.mode === 'programme' ? commence : null };
   e.semaine = null;
   if (genre === 'longue' && e.reprise.genre !== 'longue') abaisser(contenu, e, e.reprise.base ?? commence);
   e.reprise = { base: e.reprise.base, genre: e.reprise.genre === 'longue' ? 'longue' : genre, rang: 1 };
