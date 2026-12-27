@@ -89,6 +89,14 @@ describe('clore une séance interrompue', () => {
     assert.equal(S.clore(rameur(fin - 400000), fin).faite_s, 400);
     assert.equal(S.clore(rameur(fin - 30000), fin), null);
   });
+  test('rameur : la saisie de fin est gardée, le test refusé aussi', () => {
+    const r = rameur(fin - 400000);
+    r.en_cours.saisie = { distance_m: 2100, watts: null, sans_test: 'refuse' };
+    const c = S.clore(r, fin);
+    assert.deepEqual([c.distance_m, 'watts' in c, 'sans_test' in c, c.test_refuse], [2100, false, false, true]);
+    r.en_cours.saisie.test_m = 2000;
+    assert.deepEqual([S.clore(r, fin).test_m, S.clore(r, fin).test_refuse], [2000, undefined]);
+  });
   test('Cindy : temps borné à la durée prévue', () => {
     const c = { genre: 'cindy', prevue_s: 600, tours: 3, en_cours: { phase: 'boucle', horloge: repartir(arretee(0), fin - 900000) } };
     assert.deepEqual([S.clore(c, fin).faite_s, S.clore(c, fin).tours], [600, 3]);

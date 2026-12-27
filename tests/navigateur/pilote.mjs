@@ -58,12 +58,16 @@ async function brancher(adresse) {
   };
   prise.onclose = () => { for (const a of attentes.values()) a.non(new Error('Chrome fermé')); attentes.clear(); };
   const envoyer = (method, params = {}) => new Promise((ok, non) => {
+    if (prise.readyState !== WebSocket.OPEN) return non(new Error('Chrome fermé'));
     attentes.set(++suivant, { ok, non });
     prise.send(JSON.stringify({ id: suivant, method, params }));
   });
-  const prochain = method => new Promise(ok => {
+  /** Le prochain événement de ce nom ; au-delà de 20 s, une erreur plutôt qu'une attente sans fin. */
+  const prochain = method => new Promise((ok, non) => {
     const liste = ecoutes.get(method) ?? ecoutes.set(method, []).get(method);
-    const f = p => { liste.splice(liste.indexOf(f), 1); ok(p); };
+    const oublier = () => { clearTimeout(trop); liste.splice(liste.indexOf(f), 1); };
+    const f = p => { oublier(); ok(p); };
+    const trop = setTimeout(() => { oublier(); non(new Error(`${method} n’est pas venu`)); }, 20000);
     liste.push(f);
   });
   return { envoyer, prochain, fermer: () => prise.close() };
@@ -133,11 +137,22 @@ export async function lancer({ racine }) {
 
   /** Touche le centre du premier élément visible qui répond au sélecteur. */
   async function cliquer(selecteur) {
-    const point = await evaluer(s => {
-      const e = document.querySelector(s);
-      if (!e) return null;
-      e.scrollIntoView({ block: 'center' });
-      const r = e.getBoundingClientRect();
+    const point = await evaluer(async s => {
+      await document.fonts.ready;
+      const placer = () => {
+        const e = document.querySelector(s);
+        e?.scrollIntoView({ block: 'center' });
+        return e?.getBoundingClientRect();
+      };
+      // attendre que l'élément soit posé : l'écran peut se redessiner entre-temps
+      let r = placer();
+      for (let i = 0; i < 25; i++) {
+        await new Promise(f => setTimeout(f, 20));
+        const suivant = placer(), stable = r?.width && suivant?.x === r.x && suivant.y === r.y;
+        r = suivant;
+        if (stable) break;
+      }
+      if (!r) return null;
       return r.width && r.height ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
     }, selecteur);
     if (!point) throw new Error(`rien à toucher : ${selecteur}`);
@@ -151,10 +166,15 @@ export async function lancer({ racine }) {
     await evaluer(s => document.querySelector(s).dispatchEvent(new Event('change', { bubbles: true })), selecteur);
   }
 
-  async function capturer(fichier) {
-    const { data } = await cdp.envoyer('Page.captureScreenshot', { format: 'png' });
+  /** `entier` : toute la page, pas seulement ce qui tient à l'écran. */
+  async function capturer(fichier, { entier = false } = {}) {
+    const clip = entier ? await evaluer(() => ({ x: 0, y: 0, width: innerWidth, height: document.documentElement.scrollHeight, scale: 1 })) : undefined;
+    const { data } = await cdp.envoyer('Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: entier });
     await writeFile(fichier, Buffer.from(data, 'base64'));
   }
+
+  /** 'light' ou 'dark'. */
+  const theme = valeur => cdp.envoyer('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: valeur }] });
 
   const horsLigne = actif => cdp.envoyer('Network.emulateNetworkConditions',
     { offline: actif, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
@@ -165,9 +185,13 @@ export async function lancer({ racine }) {
   async function abattre() {
     if (processus.exitCode !== null) return;
     const parti = new Promise(r => processus.once('exit', r));
-    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(processus.pid), '/t', '/f'], { stdio: 'ignore' });
-    else processus.kill('SIGKILL');
-    await parti;
+    if (process.platform === 'win32') {
+      // taskkill se plaint si un sous-processus finit avant lui : seul compte l'arrêt de Chrome, vérifié ensuite
+      try { execFileSync('taskkill', ['/pid', String(processus.pid), '/t', '/f'], { stdio: 'ignore' }); } catch { /* voir plus bas */ }
+    } else processus.kill('SIGKILL');
+    let trop;
+    const limite = new Promise((_, non) => { trop = setTimeout(() => non(new Error('Chrome ne s’arrête pas')), 5000); });
+    await Promise.race([parti, limite]).finally(() => clearTimeout(trop));
   }
 
   async function tuer() {
@@ -190,5 +214,5 @@ export async function lancer({ racine }) {
   }
 
   await demarrer();
-  return { ouvrir, evaluer, attendre, cliquer, saisir, capturer, horsLigne, recharger, tuer, fermer };
+  return { ouvrir, evaluer, attendre, cliquer, saisir, capturer, theme, horsLigne, recharger, tuer, fermer };
 }

@@ -1,5 +1,5 @@
 {
   "type": "module",
   "private": true,
-  "scripts": { "test": "node --test" }
+  "scripts": { "test": "node --test --test-concurrency=4 --test-timeout=90000" }
 }
