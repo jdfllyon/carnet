@@ -21,6 +21,7 @@ test('paquets entiers, pièces entières, jamais moins que le besoin', () => {
   assert.equal(a.pomme.achat_g, a.pomme.pieces * 150);
   assert.equal(a.chou.achat_g % 50, 0);
   assert.equal(a.tomme.a_verifier, true);
+  assert.deepEqual(a.tomme.produits, ['Tomme d’essai']);
 });
 test('les lots comptent quatre parts', () => {
   const a = articles(listeCourses(contenu, semaine, cuisiner([], trouver(contenu, 'mijote'), '2027-01-02')));
@@ -40,6 +41,22 @@ test('sans parts cuites, les repas de placard des premiers jours sont dans la li
   assert.ok(sans.pois.recettes.includes('conserve'));
   const avec = articles(listeCourses(contenu, semaine, cuisiner([], trouver(contenu, 'mijote'), '2027-01-02')));
   assert.ok(!avec.pois.recettes.includes('conserve'));
+});
+test('les réglages valent pour la liste : ni œufs, ni soja, ni fromage refusés, et toujours 14 repas', () => {
+  const de = reglages => articles(listeCourses(contenu, semaine, [], [], { reglages }));
+  assert.ok(de({}).oeuf && de({}).tofu && de({}).tomme);
+  assert.equal(de({ oeufs_max: 0 }).oeuf, undefined);
+  assert.equal(de({ soja_max: 0 }).tofu, undefined);
+  assert.equal(de({ sans: ['tomme'] }).tomme, undefined);
+  assert.ok(de({ soja_max: 0 }).riz.besoin_g > 0.8 * de({}).riz.besoin_g);
+});
+test('sans congélateur, un lot ne fait que trois parts', () => {
+  const a = articles(listeCourses(contenu, semaine, cuisiner([], trouver(contenu, 'mijote'), '2027-01-03'), [], { reglages: { cuisine: { congelateur: false } } }));
+  assert.ok(a.tofu.besoin_g < 5 * 180);
+});
+test('une part périmée ne remplace pas un repas à acheter', () => {
+  const vieilles = cuisiner([], trouver(contenu, 'mijote'), '2026-12-20', { congeler: 0 });
+  assert.deepEqual(listeCourses(contenu, semaine, vieilles), listeCourses(contenu, semaine, []));
 });
 test('la quantité de féculent suit la cible', () => {
   const pour = cible => articles(listeCourses(contenu, semaine, [], [], { besoins: { cible, proteines: 110, proteines_min: 105 } })).riz.besoin_g;

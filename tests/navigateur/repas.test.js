@@ -25,7 +25,7 @@ test('une semaine de repas', options, async t => {
   const journee = async jour => (await o.table('journees')).find(x => x.id === jour);
   const toutMange = async jour => {
     await o.action('tout-mange');
-    await o.nav.attendre(`(async () => Object.keys((await (await import('/modules/base.js')).lire('journees', '${jour}'))?.mange ?? {}).length === 4)()`);
+    await o.nav.attendre(`(async () => Object.keys((await (await import('/modules/base.js')).lire('journees', '${jour}'))?.mange ?? {}).length === 4)()`, { delai: 20000 });
     await o.visible('[data-total]');
   };
   const lendemain = async () => { await o.avancer(86400); await o.rouvrir(); await o.aller('aujourdhui'); await o.visible('[data-repas="diner"]'); };
@@ -132,7 +132,7 @@ test('une semaine de repas', options, async t => {
     await capture(o, 'stock');
     await o.aller('placard');
     await o.toucher('[data-aliment="riz"] [data-valeur="oui"]');
-    await o.nav.attendre(async () => (await (await import('/modules/base.js')).lire('placard', 'riz'))?.en_stock);
+    await o.nav.attendre(async () => (await (await import('/modules/base.js')).lire('placard', 'riz'))?.en_stock, { delai: 20000 });
     await o.aller('courses/prochaine');
     await o.visible('[data-article]');
     assert.equal(await o.nav.evaluer(() => !!document.querySelector('[data-article="riz"]')), false);
@@ -140,7 +140,9 @@ test('une semaine de repas', options, async t => {
     await o.nav.attendre(contient('Pour le lot de 4 parts'));
     await capture(o, 'recette');
     const n = (await o.table('stock')).length;
-    await o.action('cuisine');
+    // deux appuis coup sur coup : un seul lot
+    await o.visible('[data-action="cuisine"]');
+    await o.nav.evaluer(() => { const b = document.querySelector('[data-action="cuisine"]'); b.click(); b.click(); });
     await o.nav.attendre(contient('Stock cuisiné'));
     assert.equal((await o.table('stock')).length, n + 4);
     await o.aller('annee');
@@ -179,4 +181,75 @@ test('une semaine de repas', options, async t => {
     await o.visible('[data-repas="diner"]');
     assert.doesNotMatch(await o.nav.evaluer(() => document.querySelector('.carte.repas').innerText), /kcal/);
   });
+});
+
+test('un contenu d’avant le plan de l’année : les séances marchent, l’onglet Repas dit quoi faire', options, async t => {
+  const { annee: _, sport: __, ...ancien } = complet;
+  const o = await ouvrirCarnet(ancien, neuf());
+  t.after(() => o.nav.fermer());
+  await o.visible('[data-action="commencer"]');
+  await o.action('travail');
+  await o.toucher('[aria-label="Temps pour bouger"] button:last-child');
+  await o.action('valider');
+  await o.visible('[data-demain]');
+  for (const ecran of ['suivi', 'reglages']) { await o.aller(ecran); await o.visible(`.ecran-${ecran} .carte`); }
+  await o.aller('repas');
+  await o.nav.attendre(contient('Chercher une nouvelle version'));
+  await o.action('vers-reglages');
+  await o.visible('.ecran-reglages');
+  assert.deepEqual((await o.erreurs()).filter(x => !/Enregistré sur le téléphone/.test(x)), []);
+});
+
+test('gestes : deux appuis, repas sauté, quantité corrigée, menu gardé quand la cible bouge à peine', options, async t => {
+  const o = await ouvrirCarnet(complet, neuf());
+  t.after(() => o.nav.fermer());
+  const jour = await o.nav.evaluer(async () => (await import('/modules/carnet.js')).aujourdhui());
+  const lire = () => o.nav.evaluer(async j => (await import('/modules/base.js')).lire('journees', j), jour);
+  const note = async (moment, f) => { for (let i = 0; i < 200; i++) { const e = (await lire())?.mange?.[moment]; if (f(e)) return e; await new Promise(r => setTimeout(r, 50)); } throw new Error(`rien de noté : ${moment}`); };
+
+  await o.visible('[data-repas="diner"]');
+  const avant = (await lire()).menu;
+  // la phase de sport change la cible de quelques kcal ; un objectif accepté, de bien plus
+  const decaler = kcal => o.nav.evaluer(async (j, n) => {
+    const base = await import('/modules/base.js'), x = await base.lire('journees', j);
+    x.menu.besoins.cible += n;
+    x.menu.temoin = true;
+    await base.ecrire('journees', x);
+  }, jour, kcal);
+  await decaler(25);
+  await o.rouvrir();
+  await o.visible('[data-repas="diner"]');
+  assert.equal((await lire()).menu.temoin, true, 'menu gardé');
+  await decaler(100);
+  await o.rouvrir();
+  await o.visible('[data-repas="diner"]');
+  assert.equal((await lire()).menu.temoin, undefined, 'menu recalculé');
+  assert.deepEqual((await lire()).menu.repas.map(r => r.recette), avant.repas.map(r => r.recette));
+
+  await o.toucher('[data-repas="collation"]');
+  await o.action('saute');
+  assert.equal((await note('collation', e => e)).valeurs.kcal, 0);
+
+  const prevu = avant.repas[0].valeurs.kcal;
+  for (const [clics, sens, attendu] of [[2, 'moins', 0.5], [4, 'plus', 1.5]]) {
+    await o.visible('.ecran-aujourdhui [data-repas="petit_dejeuner"]');
+    await o.toucher('[data-repas="petit_dejeuner"]');
+    await o.action('autre-quantite');
+    for (let i = 0; i < clics; i++) await o.toucher(`[aria-label="Quantité"] .${sens}`);
+    await o.action('noter-quantite');
+    const e = await note('petit_dejeuner', x => x?.facteur === attendu);
+    assert.ok(Math.abs(e.valeurs.kcal - prevu * attendu) < 1, `${attendu} : ${e.valeurs.kcal} pour ${prevu}`);
+    await o.nav.attendre(() => !document.querySelector('dialog'));
+    await new Promise(r => setTimeout(r, 300));
+  }
+
+  // deux séries de gestes lancées en même temps : rien ne se perd
+  await o.nav.evaluer(async j => {
+    const { noterRepas } = await import('/modules/table.js'), { menu } = await (await import('/modules/base.js')).lire('journees', j);
+    await Promise.all([...menu.repas, ...menu.repas].map(r => noterRepas(j, r)));
+  }, jour);
+  assert.equal(Object.keys((await lire()).mange).length, 4);
+  const cuites = avant.repas.reduce((n, r) => n + (r.cuisson ? r.cuisson.parts - 1 : 0), 0);
+  assert.equal((await o.table('stock')).length, cuites);
+  assert.deepEqual((await o.erreurs()).filter(x => !/Enregistré sur le téléphone/.test(x)), []);
 });

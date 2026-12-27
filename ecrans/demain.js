@@ -31,7 +31,7 @@ export default async function demain({ racine, aller, signaler, suite: [demande]
         if (menu?.a_sortir.length) await sortirParts(aujourdhui(), menu.a_sortir.map(x => x.portion));
         copier(signaler);
         aller('aujourdhui');
-      }, { classe: 'principal large', disabled: !p || (r && !menu && !erreur), 'data-action': 'valider' }));
+      }, { classe: 'principal large', disabled: !p || (r && !menu && !erreur), seul: true, 'data-action': 'valider' }));
   };
 
   async function calculer() {

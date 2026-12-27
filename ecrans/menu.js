@@ -41,7 +41,7 @@ export async function carteRepas(s, { apres, copie, changer }) {
       for (const r of menu.repas) if (!notes[r.moment]) await noterRepas(s.jour, r);
       copie();
       await apres();
-    }, { classe: 'principal', 'data-action': 'tout-mange' }),
+    }, { classe: 'principal', seul: true, 'data-action': 'tout-mange' }),
     menu.fete && el('p', {}, texteFete(c, menu)));
 }
 

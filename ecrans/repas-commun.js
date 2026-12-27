@@ -4,7 +4,7 @@ import { bouton, choix, compteur, el, feuille } from '../modules/elements.js';
 import { entreesDe, noterRepas, annulerRepas, propositions } from '../modules/table.js';
 import { trouver } from '../moteur/energie.js';
 import { MOMENTS } from '../moteur/repas.js';
-import { aliment, autreQuantite, autreRecette, dehors, TAILLES_DEHORS } from '../moteur/saisie.js';
+import { aliment, autreQuantite, autreRecette, dehors, saute, TAILLES_DEHORS } from '../moteur/saisie.js';
 import { majuscule } from './commun.js';
 
 export const NOMS_MOMENTS = { petit_dejeuner: 'Petit-déjeuner', dejeuner: 'Déjeuner', collation: 'Collation', diner: 'Dîner' };
@@ -47,7 +47,7 @@ export function feuilleSaisie(s, jour, repas, apres) {
   feuille(NOMS_MOMENTS[repas.moment], fermer => {
     const noter = async entree => { fermer(); await noterRepas(jour, entree); await apres(); };
     const zone = el('div', { class: 'pile' });
-    let facteur = 1;
+    let facteur = repas.facteur ?? 1;
     const autre = () => zone.replaceChildren(
       el('h3', {}, 'Autre quantité'),
       compteur('Quantité', facteur, v => { facteur = v; }, { min: 0.25, max: 2, pas: 0.25, lire: textePart }),
@@ -88,6 +88,7 @@ export function feuilleSaisie(s, jour, repas, apres) {
         bouton('Autre recette', recettes, { 'data-action': 'autre-recette' }),
         bouton('Un aliment', chercher, { 'data-action': 'autre-aliment' }),
         bouton('Repas dehors', dehorsZone, { 'data-action': 'dehors' }),
+        !repas.saute && bouton('Rien mangé', () => noter(saute(repas.moment)), { 'data-action': 'saute' }),
         deja && bouton('Annuler la saisie', async () => { fermer(); await annulerRepas(jour, repas.moment); await apres(); }, { 'data-action': 'annuler-saisie' })),
       zone];
   });

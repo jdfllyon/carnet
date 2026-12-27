@@ -37,6 +37,16 @@ export async function ecrire(table, objet) {
   return enregistrement;
 }
 
+/** Plusieurs écritures d'un bloc, toutes ou aucune : [[table, objet]], ou [table, null, id] pour supprimer. */
+export async function ecrireEnsemble(gestes) {
+  if (!gestes.length) return;
+  const db = await ouvrir(), modifie = new Date().toISOString();
+  proteger();
+  await db.transaction('rw', [...new Set(gestes.map(([t]) => t))].map(t => db.table(t)), async () => {
+    for (const [table, objet, id] of gestes) await (objet ? db.table(table).put({ ...objet, id: objet.id ?? crypto.randomUUID(), modifie }) : db.table(table).delete(id));
+  });
+}
+
 export const lire = async (table, id) => (await ouvrir()).table(table).get(id);
 export const tout = async table => (await ouvrir()).table(table).toArray();
 export const supprimer = async (table, id) => (await ouvrir()).table(table).delete(id);

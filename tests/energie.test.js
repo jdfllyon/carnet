@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { additionner, besoins, partage, quantites, regler, sportMoyen, trouver, valeurs } from '../moteur/energie.js';
+import { additionner, besoins, partage, quantites, regler, sportDuJour, sportMoyen, trouver, valeurs } from '../moteur/energie.js';
 import { contenuRepas } from './exemples/repas.js';
 
 const contenu = contenuRepas(), { profil } = contenu;
@@ -31,6 +31,11 @@ describe('besoins', () => {
     proche(sportMoyen(contenu, profil), (2 * 1 + 3.5 * 1) * 1351.5 / 24 / 7);
     proche(sportMoyen(contenu, profil, { mode: 'programme', numero: 6 }), (2 * 2 + 3.5 * 1 + 5.8 / 6) * 1351.5 / 168);
     assert.equal(sportMoyen(contenu, profil, { mode: 'entretien', numero: 2 }), sportMoyen(contenu, profil, { mode: 'programme', numero: 12 }));
+  });
+  test('sport du jour le plus chargé : une muscu et le rameur le plus dur, toujours au-dessus de la moyenne', () => {
+    proche(sportDuJour(contenu, profil), (2 * 0.5 + 3.5 * 0.5) * 1351.5 / 24);
+    proche(sportDuJour(contenu, profil, { mode: 'programme', numero: 6 }), (2 * 1 + 3.5 * 25 / 60 + 5.8 / 6) * 1351.5 / 24);
+    for (let numero = 1; numero <= 13; numero++) assert.ok(sportDuJour(contenu, profil, { mode: 'programme', numero }) > sportMoyen(contenu, profil, { mode: 'programme', numero }));
   });
 });
 

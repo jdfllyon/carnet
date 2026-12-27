@@ -18,19 +18,35 @@ const demander = (travailleur, message) => new Promise(ok => {
   travailleur.postMessage(message, [canal.port2]);
 });
 
+/** La version d'un service worker ; null s'il est remplacé avant d'avoir répondu : l'ancien peut ne jamais le faire. */
+async function versionDe(travailleur) {
+  let fini;
+  const remplace = new Promise(ok => {
+    fini = () => ok(null);
+    navigator.serviceWorker.addEventListener('controllerchange', fini);
+    setTimeout(fini, 5000);
+  });
+  if (navigator.serviceWorker.controller !== travailleur) fini();
+  try { return await Promise.race([demander(travailleur, 'version'), remplace]); } finally { navigator.serviceWorker.removeEventListener('controllerchange', fini); }
+}
+
 const seanceEnCours = async () => (await base.tout('seances')).some(s => !s.fin);
 
-let enAttente = false;
+let enAttente = false, encore = false;
 export async function adopterSiPossible() {
   const travailleur = navigator.serviceWorker?.controller;
-  if (!travailleur || enAttente) return;
+  if (!travailleur) return;
+  if (enAttente) { encore = true; return; }   // le service worker a changé pendant la question : la reposer
   enAttente = true;
   try {
-    const [servie, neuve] = [await versionServie(), await demander(travailleur, 'version')];
-    if (!servie || servie === neuve || document.body.classList.contains('plein') || await seanceEnCours()) return;
+    const [servie, neuve] = [await versionServie(), await versionDe(travailleur)];
+    if (!servie || !neuve || servie === neuve || document.body.classList.contains('plein') || await seanceEnCours()) return;
     await demander(travailleur, 'adopter');
     location.reload();
-  } finally { enAttente = false; }
+  } finally {
+    enAttente = false;
+    if (encore) { encore = false; adopterSiPossible(); }
+  }
 }
 
 export function installer() {

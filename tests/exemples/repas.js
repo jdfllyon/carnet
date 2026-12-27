@@ -15,7 +15,7 @@ export const aliments = {
   pois: aliment('Pois', 'legumes_secs', 'placard', 340, 24, 2, { conditionnement_g: 500 }),
   tofu: aliment('Tofu', 'soja', 'frais_5j', 140, 15, 8, { conditionnement_g: 250 }),
   oeuf: aliment('Œuf', 'oeuf', 'frais_5j', 140, 12, 10, { piece_g: 50, conditionnement_g: 300 }),
-  tomme: aliment('Tomme', 'fromage', 'frais_5j', 350, 25, 28, { conditionnement_g: 200, presure: 'a_verifier' }),
+  tomme: aliment('Tomme', 'fromage', 'frais_5j', 350, 25, 28, { conditionnement_g: 200, presure: 'a_verifier', produits: ['Tomme d’essai'] }),
   skyr: aliment('Skyr', 'laitage', 'frais_5j', 57, 9.5, 0.5, { conditionnement_g: 480, presure: 'a_verifier' }),
   riz: aliment('Riz', 'feculent', 'placard', 350, 7, 1, { conditionnement_g: 1000 }),
   pate: aliment('Pâte', 'feculent', 'frais_5j', 350, 7, 15, { conditionnement_g: 230 }),

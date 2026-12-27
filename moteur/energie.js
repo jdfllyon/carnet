@@ -20,14 +20,27 @@ const ECHANGES_MAX = 2;
 const SANS_DEFICIT = { par_kg: 1.8 }, EN_DEFICIT = { par_kg: 2 };
 const dizaineAuDessus = x => Math.ceil(Math.round(x * 10) / 100) * 10;
 
-/** Dépense nette des séances, en kcal par jour, moyenne de la phase. semaine : celle de l'état, ou null. */
-export function sportMoyen(contenu, profil, semaine = null) {
+/** Les minutes de sport de la phase, et la dépense nette d'une durée, en kcal. semaine : celle de l'état, ou null. */
+function phase(contenu, profil, semaine) {
   const numero = semaine ? numeroContenu(contenu.programme, semaine) : 1;
   const { met, semaines } = contenu.sport;
   const s = semaines.find(x => numero >= x.de && numero <= x.a);
-  const net = (genre, minutes) => (met[genre] - profil.activite) * minutes / 60;
-  const heures = net('muscu', s.muscu_min) + net('rameur', s.rameur_min - s.rapide_min) + net('rapide', s.rapide_min);
-  return heures * repos(profil) / 24 / 7;
+  return { ...s, net: (genre, minutes) => (met[genre] - profil.activite) * minutes / 60 * repos(profil) / 24 };
+}
+
+/** Dépense nette des séances, en kcal par jour, moyenne de la phase. */
+export function sportMoyen(contenu, profil, semaine = null) {
+  const { net, muscu_min, rameur_min, rapide_min } = phase(contenu, profil, semaine);
+  return (net('muscu', muscu_min) + net('rameur', rameur_min - rapide_min) + net('rapide', rapide_min)) / 7;
+}
+
+/**
+ * Dépense nette du jour le plus chargé de la phase : une muscu, puis un rameur, le fractionné s'il y en a un.
+ * Elle entre dans le minimum de calories ; celui-ci vaut ainsi pour tous les jours, sans dépendre de la séance choisie.
+ */
+export function sportDuJour(contenu, profil, semaine = null) {
+  const { net, muscu_min, rameur_min, rapide_min } = phase(contenu, profil, semaine);
+  return net('muscu', muscu_min / 2) + net('rameur', rameur_min / 2 - rapide_min) + net('rapide', rapide_min);
 }
 
 export const repos = p => 10 * p.poids_kg + 6.25 * p.taille_cm - 5 * p.age + (p.sexe === 'femme' ? -161 : 5);

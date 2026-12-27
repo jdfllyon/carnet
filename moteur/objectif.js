@@ -111,7 +111,7 @@ export function objectifDe(mesures, jour) {
 export const accepter = ({ ecart, correction }, jour) => ({ jour, type: 'objectif', ecart, correction });
 export const garder = ({ ecart, correction }, jour) => ({ ...accepter({ ecart, correction }, jour), garde: true });
 
-/** Les besoins à donner au moteur des repas : objectif accepté, dépense corrigée, limites. À utiliser à la place de besoins(). */
+/** Les besoins à donner au moteur des repas : objectif accepté, dépense corrigée, limites. À utiliser à la place de besoins(). sport_du_jour : sportDuJour(). */
 export function besoinsSuivis(profil, sport, { mesures, jour, sport_du_jour = 0 }, objectif = objectifDe(mesures, jour)) {
   const b = besoins(profil, sport, objectif.ecart, objectif.correction);
   const { cible, raison, plancher: min } = limiter(b.cible, profilMesure(profil, mesures, jour), sport_du_jour, b.maintien);
@@ -167,16 +167,16 @@ function conseils({ mesure, point, signes }) {
 }
 
 /**
- * Le point de la semaine. sport : sportMoyen() ; seances et mesures : les tables entières.
+ * Le point de la semaine. sport : sportMoyen() ; sport_du_jour : sportDuJour() ; seances et mesures : les tables entières.
  * Rend séances, apport, tendances (ou `manque` : la raison), cible, conseils et une proposition au plus :
  * {type: 'maintien' | 'hausse' | 'baisse' | 'deficit', ecart, correction, cible, raison}.
  */
-export function pointSemaine({ profil, sport, etat, seances = [], journees = [], mesures = [], jour }) {
+export function pointSemaine({ profil, sport, sport_du_jour = 0, etat, seances = [], journees = [], mesures = [], jour }) {
   const objectif = objectifDe(mesures, jour), mesure = profilMesure(profil, mesures, jour);
   const depuis = jours => { const debut = ajouterJours(jour, 1 - jours); return x => x.jour >= debut && x.jour <= jour; };
   const poids8 = tendancePoids(mesures, jour, FENETRE), poids4 = tendancePoids(mesures, jour, RECENT);
   const faites = seances.filter(depuis(FENETRE)).filter(s => s.fin && compte(s)), semaine = faites.filter(depuis(7));
-  const besoin = besoinsSuivis(profil, sport, { mesures, jour }, objectif);
+  const besoin = besoinsSuivis(profil, sport, { mesures, jour, sport_du_jour }, objectif);
   const point = {
     objectif, cible: { kcal: arrondir(besoin.cible, !!besoin.raison), maintien: besoin.maintien, raison: besoin.raison, plancher: besoin.plancher },
     seances: semaine.reduce((t, s) => ({ ...t, [s.genre]: (t[s.genre] ?? 0) + 1 }), { total: semaine.length }),
@@ -192,7 +192,7 @@ export function pointSemaine({ profil, sport, etat, seances = [], journees = [],
   point.conseils = conseils({ mesure, point, signes });
 
   const s = {
-    profil, sport, mesures, jour, mesure, objectif, point, poids8, poids4, besoin,
+    profil, sport, sport_du_jour, mesures, jour, mesure, objectif, point, poids8, poids4, besoin,
     signes: signesDurent(mesures, jour),
     muscus: faites.filter(x => ['muscu', 'cindy'].includes(x.genre)).length,
   };
@@ -292,9 +292,9 @@ function deuxiemePalier({ objectif: o, jour, point, poids8 }) {
 }
 
 /** La cible que donnerait la proposition, limites comprises. Une baisse que les limites annulent n'est pas proposée. */
-function chiffrer({ profil, sport, mesures, jour, besoin }, p) {
+function chiffrer({ profil, sport, sport_du_jour, mesures, jour, besoin }, p) {
   if (!p) return null;
-  const b = besoinsSuivis(profil, sport, { mesures, jour }, p);
+  const b = besoinsSuivis(profil, sport, { mesures, jour, sport_du_jour }, p);
   if (['deficit', 'baisse'].includes(p.type) && besoin.cible - b.cible < 10) return null;
   return { ...p, cible: arrondir(b.cible, !!b.raison) };
 }

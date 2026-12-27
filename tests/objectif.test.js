@@ -45,6 +45,12 @@ describe('départ', () => {
 });
 
 describe('limites', () => {
+  test('le point de la semaine compte le sport du jour dans le minimum', () => {
+    const mesures = [...STABLE, objectif(-7, -0.1, -900)];
+    const de = sport_du_jour => pointSemaine({ profil: PROFIL, sport: SPORT, sport_du_jour, etat: { semaine: null }, mesures, jour: JOUR }).cible;
+    proche(de(300).plancher - de(0).plancher, 300);
+    assert.equal(de(300).kcal, Math.ceil(de(300).plancher / 10) * 10);
+  });
   const mesure = { ...PROFIL, tour_de_taille_cm: 85 };
   test('plancher : le plus grand des trois', () => {
     proche(plancher(mesure, 200), 30 * 72 * (1 - (64 - 20 * 180 / 85) / 100) + 200);

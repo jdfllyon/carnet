@@ -152,3 +152,27 @@ test('une mise à jour ne s’installe pas pendant une séance', options, async 
   assert.equal(await version(), 'essai-2');
   assert.deepEqual((await o.nav.evaluer(() => caches.keys())).sort(), ['autre-site', 'carnet-essai-2', 'carnet-meta']);
 });
+
+test('une mise à jour s’installe à l’ouverture, sans rien toucher', options, async t => {
+  const dossier = await mkdtemp(join(tmpdir(), 'carnet-maj-'));
+  await cp(APP, dossier, { recursive: true });
+  const o = await ouvrirCarnet(paquet, passe(paquet, 12), { racine: dossier });
+  t.after(async () => { await o.nav.fermer(); await rm(dossier, { recursive: true, force: true }); });
+  await horsLignePret(o);
+  const avant = await sauvegarde(o), sw = join(dossier, 'sw.js'), index = join(dossier, 'index.html');
+  await writeFile(index, (await readFile(index, 'utf8')).replace('<title>Carnet</title>', '<title>Carnet neuf</title>'));
+  await writeFile(sw, ecrireVersion(await readFile(sw, 'utf8'), 'essai-2'));
+  await o.rouvrir();
+  const neuve = () => o.nav.attendre(() => document.title === 'Carnet neuf', { delai: 10000 });
+  try { await neuve(); } catch (e) {
+    // Chrome très chargé garde parfois la nouvelle version en attente : elle passe alors au lancement suivant.
+    // Déjà active et pourtant pas adoptée, ce serait un défaut de l'app.
+    const attend = await o.nav.evaluer(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+    if (!attend) throw e;
+    t.diagnostic('nouvelle version gardée en attente par Chrome : second lancement');
+    await o.rouvrir();
+    await neuve();
+  }
+  await o.visible('.ecran-aujourdhui');
+  assert.deepEqual(await sauvegarde(o), avant, 'rien de perdu');
+});

@@ -4,14 +4,14 @@ import { carte, choix, compteur, el } from '../modules/elements.js';
 import * as base from '../modules/base.js';
 import { aujourdhui } from '../modules/carnet.js';
 import { objectifDe } from '../moteur/objectif.js';
-import { garderReglages, reglagesDe } from '../modules/table.js';
+import { aDesRepas, garderReglages, reglagesDe } from '../modules/table.js';
 import { reglagesRepas } from '../moteur/repas.js';
 
 const CUISINE = [['congelateur', 'Congélateur'], ['four', 'Four'], ['mixeur', 'Mixeur'], ['micro_ondes_au_travail', 'Micro-ondes au travail'], ['froid_au_travail', 'Froid au travail']];
 const OUI_NON = [[true, 'Oui'], [false, 'Non']];
 
 export async function formulaireRepas(contenu, rafraichir) {
-  if (!contenu.recettes?.length) return null;
+  if (!aDesRepas(contenu)) return null;
   const r = await reglagesDe();
   const lus = reglagesRepas(contenu, r);
   const { ecart } = objectifDe(await base.tout('mesures'), aujourdhui());

@@ -18,10 +18,10 @@ export default async function courses({ racine, aller, signaler, suite: [demande
   const defaut = rangDansSemaine(s.jour) >= 5 ? 'prochaine' : 'cette';
   const quand = ['cette', 'prochaine'].includes(demande) ? demande : defaut;
   const semaine = semaineRepas(c, ajouterJours(s.jour, quand === 'prochaine' ? 7 : 0));
-  const blocs = listeCourses(c, semaine, s.stock, s.placard, { besoins: s.besoins });
+  const blocs = listeCourses(c, semaine, s.stock.filter(p => p.limite >= s.jour), s.placard, { besoins: s.besoins, reglages: s.moteur });
   const coches = new Set((await base.tout('courses')).filter(x => x.coche).map(x => x.id));
   const cle = a => `${semaine.lundi}_${a.aliment}`;
-  const texte = () => blocs.filter(b => b.articles.length).map(b => `${b.nom}\n${b.articles.map(a => `- ${a.nom} : ${texteAchat(a)}`).join('\n')}`).join('\n\n');
+  const texte = () => blocs.filter(b => b.articles.length).map(b => `${b.nom}\n${b.articles.map(a => `- ${a.nom} : ${texteAchat(a)}${a.a_verifier ? ' (présure à vérifier)' : ''}`).join('\n')}`).join('\n\n');
 
   const secours = el('textarea', { rows: 12, readonly: true, hidden: true, 'aria-label': 'Liste à copier' });
   racine.append(
@@ -31,7 +31,7 @@ export default async function courses({ racine, aller, signaler, suite: [demande
     ...blocs.filter(b => b.articles.length).map(b => carte(b.nom, el('ul', { class: 'courses', 'data-bloc': b.id }, b.articles.map(a => {
       const case_ = el('input', { type: 'checkbox', checked: coches.has(cle(a)), 'data-article': a.aliment });
       case_.addEventListener('change', () => base.ecrire('courses', { id: cle(a), coche: case_.checked }).catch(e => signaler(`Pas enregistré : ${e.message}`)));
-      return el('li', {}, el('label', {}, case_, el('span', {}, a.nom), el('small', {}, texteAchat(a), a.a_verifier && ' · présure à vérifier sur l’étiquette')));
+      return el('li', {}, el('label', {}, case_, el('span', {}, a.nom), el('small', {}, texteAchat(a), a.a_verifier && ' · présure à vérifier sur l’étiquette', a.produits.length > 0 && ` ; déjà vus sans présure animale, à relire sur le paquet : ${a.produits.join(', ')}`)));
     })))),
     bouton('Copier la liste', async () => {
       try { await navigator.clipboard.writeText(texte()); signaler('Liste copiée.'); } catch { secours.value = texte(); secours.hidden = false; secours.select(); }

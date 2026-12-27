@@ -4,7 +4,7 @@ import * as base from './base.js';
 import { aujourdhui } from './carnet.js';
 import { contenuActuel } from './contenu.js';
 import { reglagesDe } from './table.js';
-import { sportMoyen } from '../moteur/energie.js';
+import { sportDuJour, sportMoyen } from '../moteur/energie.js';
 import { rejouer } from '../moteur/etat.js';
 import { accepter, garder, pointSemaine } from '../moteur/objectif.js';
 
@@ -21,7 +21,9 @@ export async function situationSuivi() {
 }
 
 export const pointDe = s => pointSemaine({
-  ...s, sport: s.contenu.sport ? sportMoyen(s.contenu, s.profil, s.etat.semaine) : 0,
+  ...s,
+  sport: s.contenu.sport ? sportMoyen(s.contenu, s.profil, s.etat.semaine) : 0,
+  sport_du_jour: s.contenu.sport ? sportDuJour(s.contenu, s.profil, s.etat.semaine) : 0,
 });
 
 /** Une pesée et un tour de taille par jour : le second du même jour corrige le premier. */

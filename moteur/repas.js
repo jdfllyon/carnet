@@ -13,6 +13,7 @@ export const MOMENTS = ['petit_dejeuner', 'dejeuner', 'collation', 'diner'];
 const SEMAINES_PAR_SAISON = 13;
 const MOIS = { hiver: [12, 1, 2, 3, 4], printemps: [4, 5, 6, 7], ete: [7, 8, 9, 10], automne: [10, 11, 12, 1] };
 const PORTION_FROMAGE_G = 30;
+const RAPIDE_MIN = 20;                // minutes actives d'un dîner rapide
 export const CONGELATEUR_VISE = 4;    // parts au congélateur en fin de semaine
 
 /* ---------- le calendrier ---------- */
@@ -95,6 +96,42 @@ export function convient(contenu, recette, mois, r) {
   return !codes.some(c => r.sans.includes(c)) && (r.legumes_doux || !codes.some(c => contenu.aliments[c].doux));
 }
 
+/** Les recettes d'une semaine type, dans l'ordre du plan. */
+export const recettesDe = paquet => [paquet.lot_a, paquet.lot_b, ...paquet.rapides, paquet.libre, ...paquet.petits_dejeuners, ...paquet.collations];
+
+/**
+ * La semaine type avec les seules recettes permises par les réglages : une recette refusée laisse sa place à une autre
+ * du même genre, de préférence de la même base. Le menu, les courses et l'année lisent la même.
+ * Faute de remplaçante, un dîner rapide disparaît de la semaine ; les autres plats se font alors en plus de parts.
+ */
+export function semainePermise(contenu, semaine, reglages = {}) {
+  const r = reglagesRepas(contenu, reglages), va = recette => convient(contenu, recette, semaine.mois, r);
+  const prises = new Set(recettesDe(semaine.paquet));
+  if ([...prises].every(id => va(trouver(contenu, id)))) return semaine;
+  const bases = [...prises].map(id => trouver(contenu, id)).filter(x => x.type === 'plat' && va(x)).map(x => x.base);
+  const place = genre => id => {
+    const actuelle = trouver(contenu, id);
+    if (va(actuelle)) return id;
+    const rang = x => (x.base === actuelle.base ? -1 : bases.filter(b => b === x.base).length);
+    const possibles = contenu.recettes.filter(x => x.type === actuelle.type && ['permanent', semaine.saison].includes(x.saison) && !prises.has(x.id) && genre(x) && va(x));
+    const mieux = Math.min(...possibles.map(rang)), meilleures = possibles.filter(x => rang(x) === mieux);
+    if (!meilleures.length) return null;
+    const choisie = meilleures[semaine.numero % meilleures.length];
+    prises.add(choisie.id);
+    bases.push(choisie.base);
+    return choisie.id;
+  };
+  const seule = (f, id) => f(id) ?? id, liste = (f, ids) => { const l = ids.map(f).filter(Boolean); return l.length ? l : ids; };
+  const p = semaine.paquet, tout = place(() => true), lot = place(x => x.lot), rapide = place(x => x.file === 'travail' && x.actif_min <= RAPIDE_MIN);
+  return { ...semaine, paquet: {
+    ...p, lot_a: seule(lot, p.lot_a), lot_b: seule(lot, p.lot_b), libre: seule(tout, p.libre), rapides: liste(rapide, p.rapides),
+    petits_dejeuners: liste(tout, p.petits_dejeuners), collations: liste(tout, p.collations),
+  } };
+}
+
+/** Un aliment refusé cuit dans la recette ; ce qui s'ajoute au service peut rester dans le placard. */
+const refusee = (recette, mois, r) => recette.ingredients.some(i => !i.au_service && r.sans.includes(alimentDuMois(i, mois)));
+
 /** Se mange au travail : transportable, et froid s'il n'y a pas de micro-ondes. */
 export const emportable = (recette, r) => recette.emporter && (recette.froid || r.cuisine.micro_ondes_au_travail);
 
@@ -121,7 +158,7 @@ const memoire = new WeakMap();
 function fiches(contenu) {
   if (!memoire.has(contenu)) {
     memoire.set(contenu, new Map(contenu.recettes.map(recette => [recette.id, {
-      recette, apports: apports(contenu, recette), rapide: recette.file === 'travail' && recette.actif_min <= 20,
+      recette, apports: apports(contenu, recette), rapide: recette.file === 'travail' && recette.actif_min <= RAPIDE_MIN,
       sobre: sobre(contenu, recette), plancher: plancher(contenu, recette),
     }])));
   }
@@ -181,7 +218,7 @@ function facons(contenu, e, { jour, moment, type, semaine, offre, r }) {
   for (const p of partsPretes(e.stock, jour)) {
     const f = F.get(p.recette);
     if (!f || (aEmporter && !emportable(f.recette, r))) continue;
-    if ((f.apports.oeufs && !r.oeufs_max) || (f.apports.soja && !r.soja_max)) continue;
+    if ((f.apports.oeufs && !r.oeufs_max) || (f.apports.soja && !r.soja_max) || refusee(f.recette, p.mois, r)) continue;
     // une part qui approche de sa limite passe devant
     const reste = ecartJours(jour, p.limite);
     liste.push({ f, portion: p, prix: p.lieu === 'frigo' ? -Math.max(0, 3 - reste) : -Math.max(0, 14 - reste) / 7 });
@@ -217,7 +254,9 @@ function facons(contenu, e, { jour, moment, type, semaine, offre, r }) {
   for (const f of offre.placard) if (!offre.prevues.has(f.recette.id) || aEmporter) cuire(f, 1, 0, PRIX.placard);
   return liste.flatMap(x => {
     const plein = { ...x, apports: x.f.apports, sans: [] };
-    return x.f.sobre ? [plein, { ...plein, ...x.f.sobre, prix: x.prix + PRIX.sobre }] : [plein];
+    if (!x.f.sobre) return [plein];
+    const sansService = { ...plein, ...x.f.sobre, prix: x.prix + PRIX.sobre };
+    return x.f.sobre.sans.some(c => r.sans.includes(c)) ? [sansService] : [plein, sansService];
   });
 }
 
@@ -292,12 +331,12 @@ function depart(contenu, stock, mange, jour, lundi) {
 /** Joue les jours à venir et rend les façons possibles de faire le premier, de la moins chère à la plus chère. */
 function prevoir(contenu, { jour, type, stock, mange, r, b: besoin }) {
   const jours = Math.max(HORIZON, 7 - rangDansSemaine(jour));
-  let semaine = semaineRepas(contenu, jour), offre = vivier(contenu, semaine, r);
+  let semaine = semainePermise(contenu, semaineRepas(contenu, jour), r), offre = vivier(contenu, semaine, r);
   let etats = [depart(contenu, stock, mange, jour, semaine.lundi)];
   for (let n = 0; n < jours; n++) {
     const d = ajouterJours(jour, n), t = n ? 'travail' : type;
     if (n && rangDansSemaine(d) === 0) {
-      semaine = semaineRepas(contenu, d);
+      semaine = semainePermise(contenu, semaineRepas(contenu, d), r);
       offre = vivier(contenu, semaine, r);
       etats = etats.map(e => ({ ...e, comptes: zero(), cuisines: new Set(), fois: new Map() }));
     }
@@ -373,17 +412,14 @@ const enRepas = (x, moment, jour, mois) => {
 
 const VEILLE = /^La veille/;
 
-/** Les recettes d'une semaine type, dans l'ordre du plan. */
-export const recettesDe = paquet => [paquet.lot_a, paquet.lot_b, ...paquet.rapides, paquet.libre, ...paquet.petits_dejeuners, ...paquet.collations];
-
 /** Les aliments que la semaine type fait déjà acheter. */
 function dejaAchete(contenu, semaine) {
   return new Set(recettesDe(semaine.paquet).flatMap(id => quantites(trouver(contenu, id), { mois: semaine.mois }).map(l => l.aliment)));
 }
 
 /** Ce soir : les parts à sortir, la boîte du lendemain, les étapes qui demandent une nuit, ce qui manque aux courses. */
-function ceSoir(contenu, jour, type, repas) {
-  const semaine = semaineRepas(contenu, jour), prevues = new Set(recettesDe(semaine.paquet)), achete = dejaAchete(contenu, semaine);
+function ceSoir(contenu, semaine, type, repas) {
+  const prevues = new Set(recettesDe(semaine.paquet)), achete = dejaAchete(contenu, semaine);
   const a_sortir = repas.filter(x => x.portion && x.lieu === 'congelateur').map(x => ({ portion: x.portion, recette: x.recette }));
   const a_preparer = [];
   for (const x of repas) {
@@ -404,9 +440,9 @@ function ceSoir(contenu, jour, type, repas) {
   return { a_sortir, a_preparer };
 }
 
-const complet = (contenu, journee, repas) => {
+const complet = (contenu, journee, repas, semaine) => {
   const total = additionner(repas.map(x => x.valeurs));
-  return { ...journee, repas, total, ecart_kcal: total.kcal - journee.besoins.cible, ...ceSoir(contenu, journee.jour, journee.type, repas) };
+  return { ...journee, repas, total, ecart_kcal: total.kcal - journee.besoins.cible, ...ceSoir(contenu, semaine, journee.type, repas) };
 };
 
 /**
@@ -418,7 +454,7 @@ const complet = (contenu, journee, repas) => {
 export function prevoirJournee(contenu, { jour, type = null, stock = [], mange = [], reglages = {}, besoins = null }) {
   const t = type ?? 'travail', r = reglagesRepas(contenu, reglages);
   const b = besoins ?? calculerBesoins(contenu.profil, sportMoyen(contenu, contenu.profil));
-  const semaine = semaineRepas(contenu, jour), F = fiches(contenu);
+  const semaine = semainePermise(contenu, semaineRepas(contenu, jour), r), F = fiches(contenu);
   const { comptes } = depart(contenu, stock, mange, jour, semaine.lundi);
   const petits = petitsRepas(contenu, semaine, mange, t, jour, r);
   let mieux = null;
@@ -445,12 +481,12 @@ export function prevoirJournee(contenu, { jour, type = null, stock = [], mange =
   const lieux = new Map(stock.map(p => [p.id, p.lieu]));
   const repas = mieux.regle.repas.map(x => ({ ...x, lieu: x.portion ? lieux.get(x.portion) : null }));
   const { paquet: _, lundi: __, ...place } = semaine;
-  return complet(contenu, { jour, type: t, ...place, besoins: b, atteint: mieux.regle.atteint, fete: feteDu(contenu, jour) }, repas);
+  return complet(contenu, { jour, type: t, ...place, besoins: b, atteint: mieux.regle.atteint, fete: feteDu(contenu, jour) }, repas, semaine);
 }
 
 /** La journée avec un repas remplacé. Les autres ne bougent pas. */
-export const avecRepas = (contenu, journee, nouveau) =>
-  complet(contenu, journee, journee.repas.map(x => (x.moment === nouveau.moment ? nouveau : x)));
+export const avecRepas = (contenu, journee, nouveau, reglages = {}) =>
+  complet(contenu, journee, journee.repas.map(x => (x.moment === nouveau.moment ? nouveau : x)), semainePermise(contenu, semaineRepas(contenu, journee.jour), reglages));
 
 /**
  * Un repas prévu est mangé : la part quitte le stock, ou la cuisson y entre et l'assiette en sort.
@@ -510,7 +546,7 @@ export function remplacer(contenu, journee, repas, { stock = [], mange = [], reg
   const moment = typeof repas === 'string' ? repas : repas.moment;
   const actuel = journee.repas.find(x => x.moment === moment);
   const r = reglagesRepas(contenu, reglages), F = fiches(contenu);
-  const semaine = semaineRepas(contenu, journee.jour), principal = PRINCIPAUX.includes(moment);
+  const semaine = semainePermise(contenu, semaineRepas(contenu, journee.jour), r), principal = PRINCIPAUX.includes(moment);
   const autres = journee.repas.filter(x => x.moment !== moment);
   const bases = new Set(principal ? autres.filter(x => PRINCIPAUX.includes(x.moment)).map(x => F.get(x.recette)?.recette.base) : []);
   const comptes = autres.reduce((c, x) => (F.has(x.recette) ? ajouter(c, apports(contenu, F.get(x.recette).recette, x.sans)) : c), depart(contenu, stock, mange, journee.jour, semaine.lundi).comptes);
@@ -523,6 +559,7 @@ export function remplacer(contenu, journee, repas, { stock = [], mange = [], reg
     const { recette } = f, mois = portion?.mois ?? semaine.mois;
     if (recette.id === actuel.recette || autres.some(x => x.recette === recette.id) || bases.has(recette.base)) return;
     if (aEmporter && !emportable(recette, r)) return;
+    if (portion && recette.ingredients.some(i => r.sans.includes(alimentDuMois(i, mois)))) return;
     if (soirDeTravail && !portion && recette.actif_min > 30) return;
     if (depasse(ajouter({ ...comptes }, f.apports), r) > avant + 1e-9) return;
     const o = ajuster(contenu, recette, mois, actuel.valeurs);

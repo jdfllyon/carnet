@@ -4,7 +4,7 @@ import { bouton, carte, el, feuille } from '../modules/elements.js';
 import { entreesDe, situationRepas } from '../modules/table.js';
 import { ajouterJours, ecrireJour } from '../moteur/dates.js';
 import { trouver } from '../moteur/energie.js';
-import { semaineRepas } from '../moteur/repas.js';
+import { semainePermise, semaineRepas } from '../moteur/repas.js';
 import { totalJour } from '../moteur/saisie.js';
 import { majuscule } from './commun.js';
 import { enOrdre, NOMS_MOMENTS, texteValeurs } from './repas-commun.js';
@@ -17,8 +17,8 @@ export const lien = (contenu, id) => el('a', { href: `#/recette/${id}` }, trouve
 export default async function repas({ racine, aller }) {
   const s = await situationRepas();
   racine.append(el('header', { class: 'entete' }, el('h1', {}, 'Repas')));
-  if (!s) return void racine.append(carte(null, el('p', {}, 'Le fichier de contenu n’a pas de recettes.')));
-  const c = s.contenu, semaine = semaineRepas(c, s.jour);
+  if (!s) return void racine.append(carte(null, el('p', {}, 'Ce fichier de contenu n’a pas encore le plan des repas. Dans les Réglages, touche « Chercher une nouvelle version » ou charge le nouveau fichier.'), bouton('Ouvrir les Réglages', () => aller('reglages'), { 'data-action': 'vers-reglages' })));
+  const c = s.contenu, semaine = semainePermise(c, semaineRepas(c, s.jour), s.moteur);
 
   racine.append(el('div', { class: 'rangee egale' }, [['Courses', 'courses'], ['Stock', 'stock'], ['Placard', 'placard']].map(([t, x]) => bouton(t, () => aller(x), { 'data-action': x }))),
     el('div', { class: 'rangee egale' }, [['Recettes', 'recettes'], ['Année', 'annee']].map(([t, x]) => bouton(t, () => aller(x), { 'data-action': x }))));

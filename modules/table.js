@@ -4,7 +4,7 @@ import * as base from './base.js';
 import { aujourdhui } from './carnet.js';
 import { contenuActuel } from './contenu.js';
 import { ajouterJours, lundiDe } from '../moteur/dates.js';
-import { sportMoyen, trouver } from '../moteur/energie.js';
+import { sportDuJour, sportMoyen, TOLERANCE, trouver } from '../moteur/energie.js';
 import { rejouer } from '../moteur/etat.js';
 import { besoinsSuivis } from '../moteur/objectif.js';
 import { apresJournee, avecRepas, prevoirJournee, remplacer, semaineRepas } from '../moteur/repas.js';
@@ -21,10 +21,13 @@ function pourMoteur(contenu, r) {
   return { oeufs_max: r.oeufs_max, soja_max: r.soja_max, legumes_doux: r.legumes_doux, cuisine: r.cuisine, sans };
 }
 
-/** null : le contenu n'a pas de recettes. */
+/** Un contenu d'avant les repas, ou d'avant le plan de l'année, laisse marcher les séances. */
+export const aDesRepas = contenu => !!(contenu?.recettes?.length && contenu.aliments && contenu.annee && contenu.sport);
+
+/** null : le contenu n'a pas de quoi prévoir les repas. */
 export async function situationRepas() {
   const contenu = await contenuActuel();
-  if (!contenu?.recettes?.length) return null;
+  if (!aDesRepas(contenu)) return null;
   const jour = aujourdhui();
   const reglages = await reglagesDe();
   const journal = await base.lireJournal();
@@ -34,7 +37,9 @@ export async function situationRepas() {
     contenu, reglages, jour, journees,
     moteur: pourMoteur(contenu, reglages),
     // l'objectif accepté et les limites viennent des mesures, jamais d'un réglage
-    besoins: besoinsSuivis(contenu.profil, sportMoyen(contenu, contenu.profil, semaine), { mesures: await base.tout('mesures'), jour }),
+    besoins: besoinsSuivis(contenu.profil, sportMoyen(contenu, contenu.profil, semaine), {
+      mesures: await base.tout('mesures'), jour, sport_du_jour: sportDuJour(contenu, contenu.profil, semaine),
+    }),
     stock: await base.tout('stock'),
     placard: await base.tout('placard'),
     mange: journees.filter(j => j.id >= ajouterJours(lundiDe(jour), -7)).flatMap(j => Object.values(j.mange ?? {})),
@@ -50,7 +55,9 @@ export async function majJournee(jour, champs) {
   return base.ecrire('journees', { ...actuelle, ...champs, id: jour, jour });
 }
 
-const cle = (s, type) => JSON.stringify([type, s.contenu.version, s.moteur, Math.round(s.besoins.cible)]);
+const cle = (s, type) => JSON.stringify([type, s.contenu.version, s.moteur]);
+/** Quelques kcal de différence, quand la phase de sport change, ne défont pas ce qui a été préparé la veille. */
+const memeCible = (s, menu) => Math.abs(menu.besoins.cible - s.besoins.cible) <= TOLERANCE;
 
 /**
  * Le menu d'un jour : celui qui est gardé s'il tient encore, sinon un nouveau. Il n'est pas enregistré ici.
@@ -59,7 +66,7 @@ const cle = (s, type) => JSON.stringify([type, s.contenu.version, s.moteur, Math
 export async function menuDe(s, jour, type = journeeDe(s, jour)?.type ?? 'travail') {
   const gardee = journeeDe(s, jour)?.menu, notes = Object.values(entreesDe(s, jour));
   const situation = await avantDe(s, jour);
-  if (gardee && (notes.length || (gardee.cle === cle(s, type) && !partsManquantes(gardee, situation.stock, notes)))) return gardee;
+  if (gardee && (notes.length || (gardee.cle === cle(s, type) && memeCible(s, gardee) && !partsManquantes(gardee, situation.stock, notes)))) return gardee;
   const menu = prevoirJournee(s.contenu, { jour, type, stock: situation.stock, mange: situation.mange, reglages: s.moteur, besoins: s.besoins });
   return { ...menu, cle: cle(s, type) };
 }
@@ -86,43 +93,51 @@ export async function propositions(s, menu, moment) {
   const situation = await avantDe(s, menu.jour);
   return remplacer(s.contenu, menu, moment, { ...situation, reglages: s.moteur, placard: s.placard });
 }
-export const remplacerDans = (s, menu, proposition) => ({ ...avecRepas(s.contenu, menu, proposition), cle: menu.cle });
+export const remplacerDans = (s, menu, proposition) => ({ ...avecRepas(s.contenu, menu, proposition, s.moteur), cle: menu.cle });
 
-async function ecrireStock(ancien, nouveau) {
+/** Ce qui change dans le stock, à écrire d'un bloc avec le reste du geste. */
+function gestesStock(ancien, nouveau) {
   const avant = new Map(ancien.map(p => [p.id, p])), ids = new Set(nouveau.map(p => p.id));
-  for (const id of avant.keys()) if (!ids.has(id)) await base.supprimer('stock', id);
-  for (const p of nouveau) if (avant.get(p.id) !== p) await base.ecrire('stock', p);
+  return [...[...avant.keys()].filter(id => !ids.has(id)).map(id => ['stock', null, id]), ...nouveau.filter(p => avant.get(p.id) !== p).map(p => ['stock', p])];
 }
 
+// Chaque geste lit puis écrit : ils passent l'un après l'autre, même si deux appuis se suivent de près.
+let file = Promise.resolve();
+const aLaSuite = tache => (...args) => {
+  const resultat = file.then(() => tache(...args));
+  file = resultat.catch(() => {});
+  return resultat;
+};
+
+const ecrireMange = async (s, jour, stock, mange) =>
+  base.ecrireEnsemble([...gestesStock(s.stock, stock), ['journees', { ...await base.lire('journees', jour), id: jour, jour, mange }]]);
+
 /** Note un repas (prévu ou non). Une saisie déjà là est d'abord défaite. */
-export async function noterRepas(jour, repas) {
+export const noterRepas = aLaSuite(async (jour, repas) => {
   const s = await situationRepas();
   const actuel = entreesDe(s, jour)[repas.moment];
   const stock = actuel ? annuler(s.stock, actuel) : s.stock;
   const { avant: _, jour: __, ...propre } = repas;
   const n = noterEntree(s.contenu, { stock, mange: s.mange.filter(m => m.jour !== jour || m.moment !== repas.moment) }, jour, propre);
-  await ecrireStock(s.stock, n.stock);
-  await majJournee(jour, { mange: { ...entreesDe(s, jour), [repas.moment]: n.entree } });
-}
+  await ecrireMange(s, jour, n.stock, { ...entreesDe(s, jour), [repas.moment]: n.entree });
+});
 
-export async function annulerRepas(jour, moment) {
+export const annulerRepas = aLaSuite(async (jour, moment) => {
   const s = await situationRepas();
-  const entree = entreesDe(s, jour)[moment];
-  if (!entree) return;
-  await ecrireStock(s.stock, annuler(s.stock, entree));
-  const { [moment]: _, ...reste } = entreesDe(s, jour);
-  await majJournee(jour, { mange: reste });
-}
+  const { [moment]: entree, ...reste } = entreesDe(s, jour);
+  if (entree) await ecrireMange(s, jour, annuler(s.stock, entree), reste);
+});
 
 /** Un lot cuisiné hors du menu. */
-export async function cuisinerLot(s, id) {
-  const recette = trouver(s.contenu, id);
-  await ecrireStock(s.stock, cuisiner(s.stock, recette, s.jour, { mois: semaineRepas(s.contenu, s.jour).mois }));
-}
+export const cuisinerLot = aLaSuite(async id => {
+  const s = await situationRepas();
+  const nouveau = cuisiner(s.stock, trouver(s.contenu, id), s.jour, { mois: semaineRepas(s.contenu, s.jour).mois });
+  await base.ecrireEnsemble(gestesStock(s.stock, nouveau));
+});
 
-export async function sortirParts(jour, parts) {
+export const sortirParts = aLaSuite(async (jour, parts) => {
   const stock = await base.tout('stock');
-  await ecrireStock(stock, parts.reduce((t, p) => sortir(t, p, jour), stock));
-}
+  await base.ecrireEnsemble(gestesStock(stock, parts.reduce((t, p) => sortir(t, p, jour), stock)));
+});
 
-export const retirerPart = id => base.supprimer('stock', id);
+export const retirerPart = aLaSuite(id => base.supprimer('stock', id));

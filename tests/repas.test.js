@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { ajouterJours } from '../moteur/dates.js';
 import { PRINCIPAUX, trouver } from '../moteur/energie.js';
-import { apports, apresJournee, avecRepas, convient, feteDu, noter, paques, prevoirJournee, reglagesRepas, remplacer, semaineRepas } from '../moteur/repas.js';
+import { apports, apresJournee, avecRepas, convient, feteDu, recettesDe, semainePermise, noter, paques, prevoirJournee, reglagesRepas, remplacer, semaineRepas } from '../moteur/repas.js';
 import { cuisiner } from '../moteur/stock.js';
 import { contenuRepas, simulerRepas } from './exemples/repas.js';
 
@@ -60,6 +60,29 @@ describe('ce qu’une recette compte', () => {
     assert.equal(va('gratin', { cuisine: { four: false } }), false);
     assert.equal(va('omelette', { sans: ['salade'] }), false);
     assert.equal(va('galette_des_rois', {}, 5), false);
+  });
+});
+
+describe('la semaine selon les réglages', () => {
+  const semaine = semaineRepas(contenu, '2027-01-04');
+  test('réglages du profil : rien ne change', () => assert.deepEqual(semainePermise(contenu, semaine, {}), semaine));
+  test('une recette refusée est remplacée, sans doublon, toujours de la même façon', () => {
+    for (const reglages of [{ oeufs_max: 0 }, { soja_max: 0 }, { sans: ['tomme'] }, { cuisine: { four: false } }]) {
+      const s = semainePermise(contenu, semaine, reglages), ids = recettesDe(s.paquet);
+      for (const id of ids) assert.ok(convient(contenu, trouver(contenu, id), s.mois, reglagesRepas(contenu, reglages)), `${JSON.stringify(reglages)} : ${id}`);
+      assert.equal(new Set(ids).size, ids.length);
+      assert.deepEqual(semainePermise(contenu, semaine, reglages), s);
+    }
+  });
+  test('ce qui se cuisine sans être sur la liste est à acheter', () => {
+    const j = prevoirJournee(contenu, { jour: '2027-01-05', type: 'libre', reglages: { oeufs_max: 0 } });
+    const prevues = new Set(recettesDe(semainePermise(contenu, semaine, { oeufs_max: 0 }).paquet));
+    for (const x of j.a_preparer.filter(p => p.quoi === 'acheter')) assert.ok(!prevues.has(x.recette));
+  });
+  test('une part avec un aliment refusé reste au congélateur', () => {
+    const stock = cuisiner([], trouver(contenu, 'gratin'), '2027-01-04', { parts: 2 });
+    const j = prevoirJournee(contenu, { jour: '2027-01-05', type: 'libre', stock, reglages: { sans: ['tomme'] } });
+    assert.ok(j.repas.every(x => !x.portion));
   });
 });
 

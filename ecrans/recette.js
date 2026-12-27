@@ -32,9 +32,9 @@ export default async function recette({ racine, aller, signaler, suite: [id] }) 
         el('tfoot', {}, el('tr', {}, el('th', {}, 'Total'), COLONNES.map(([n]) => el('td', {}, `${v.au_moins.includes(n) ? '≥ ' : ''}${nombre(v[n])}`)))))),
       NUTRIMENTS.some(n => v.au_moins.includes(n)) && el('p', { class: 'doux' }, 'Une valeur absente de la table n’est pas comptée.')),
     r.lot ? bouton('J’ai cuisiné ce lot', async () => {
-      await cuisinerLot(await situationRepas(), r.id);
+      await cuisinerLot(r.id);
       copier(signaler);
       signaler(`${majuscule(r.nom.toLowerCase())} : ${r.parts} parts ajoutées au stock.`);
       aller('stock');
-    }, { classe: 'principal large', 'data-action': 'cuisine' }) : null);
+    }, { classe: 'principal large', seul: true, 'data-action': 'cuisine' }) : null);
 }

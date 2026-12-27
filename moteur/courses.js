@@ -2,6 +2,7 @@
 // Elle se calcule sur la semaine entière, jamais sur des jours fixés.
 
 import { additionner, besoins as calculerBesoins, quantites, regler, sportMoyen, trouver } from './energie.js';
+import { convient, reglagesRepas, semainePermise } from './repas.js';
 import { A_CONGELER, peutCongeler } from './stock.js';
 
 export const BLOCS = [
@@ -53,10 +54,13 @@ function achat(aliment, g) {
 
 /**
  * semaine : ce que rend semaineRepas (saison, mois, paquet). stock : les parts déjà cuites.
- * placard : [{id: aliment, en_stock}] ; ce qui est en stock ne s'achète pas.
- * Rend les trois blocs : [{id, nom, articles: [{aliment, nom, besoin_g, achat_g, paquets, pieces, a_verifier, recettes}]}].
+ * placard : [{id: aliment, en_stock}] ; ce qui est en stock ne s'achète pas. reglages : ceux du menu.
+ * Rend les trois blocs : [{id, nom, articles: [{aliment, nom, besoin_g, achat_g, paquets, pieces, a_verifier, produits, recettes}]}].
  */
-export function listeCourses(contenu, semaine, stock = [], placard = [], { besoins = null } = {}) {
+export function listeCourses(contenu, semaine, stock = [], placard = [], { besoins = null, reglages = {} } = {}) {
+  const r = reglagesRepas(contenu, reglages);
+  semaine = semainePermise(contenu, semaine, r);
+  stock = stock.filter(p => p.limite >= semaine.lundi).sort((a, b) => a.limite.localeCompare(b.limite));
   const besoin = besoins ?? calculerBesoins(contenu.profil, sportMoyen(contenu, contenu.profil));
   const chez = new Set(placard.filter(p => p.en_stock).map(p => p.id));
   const total = new Map();
@@ -80,21 +84,21 @@ export function listeCourses(contenu, semaine, stock = [], placard = [], { besoi
   // les parts de lot qui partent au congélateur
   for (const id of [semaine.paquet.lot_a, semaine.paquet.lot_b]) {
     const recette = trouver(contenu, id), mangees = liste.filter(x => !x.portion && x.recette === recette).length;
-    const parts = peutCongeler(recette) ? Math.min(A_CONGELER, Math.max(0, PARTS_LOT - mangees)) : 0;
+    const parts = r.cuisine.congelateur && peutCongeler(recette) ? Math.min(A_CONGELER, Math.max(0, PARTS_LOT - mangees)) : 0;
     for (let i = 0; i < parts; i++) {
       compter(quantites(recette, { mois: semaine.mois, sans: auService(recette) })
         .filter(l => l.role === 'ingredient' || (l.role === 'feculent' && recette.feculent.dans_le_plat)), id);
     }
   }
 
-  const secours = contenu.recettes.filter(x => x.type === 'placard').slice(0, Math.max(0, DEJEUNERS_D_AVANCE - stock.length));
+  const secours = contenu.recettes.filter(x => x.type === 'placard' && convient(contenu, x, semaine.mois, r)).slice(0, Math.max(0, DEJEUNERS_D_AVANCE - stock.length));
   for (const recette of secours) compter(quantites(recette, { mois: semaine.mois }), recette.id);
 
   return BLOCS.map(({ id, nom, rayons }) => ({
     id, nom,
     articles: [...total].filter(([code]) => rayons.includes(contenu.aliments[code].rayon) && !chez.has(code)).map(([code, t]) => ({
       aliment: code, nom: contenu.aliments[code].nom, besoin_g: Math.round(t.g), ...achat(contenu.aliments[code], t.g),
-      a_verifier: contenu.aliments[code].presure === 'a_verifier', recettes: [...t.recettes],
+      a_verifier: contenu.aliments[code].presure === 'a_verifier', produits: contenu.aliments[code].produits ?? [], recettes: [...t.recettes],
     })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
   }));
 }

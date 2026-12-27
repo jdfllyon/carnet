@@ -18,6 +18,10 @@ export function dehors(moment, taille) {
   return libre(moment, { nom: `Repas dehors, ${t.nom}`, dehors: taille, valeurs: { ...valeurs, kcal: t.kcal, ingredients: [], au_moins: NUTRIMENTS.filter(n => n !== 'kcal') } });
 }
 
+/** Rien mangé à ce moment : zéro, et non une réponse qui manque. */
+export const saute = moment =>
+  libre(moment, { nom: 'Rien mangé', saute: true, valeurs: { ...Object.fromEntries(NUTRIMENTS.map(n => [n, 0])), ingredients: [], au_moins: [] } });
+
 export const aliment = (contenu, moment, code, g) =>
   libre(moment, { nom: `${contenu.aliments[code].nom}, ${g} g`, aliment: code, valeurs: valeursDe(contenu, [{ aliment: code, g, role: 'ingredient' }]) });
 
@@ -27,8 +31,11 @@ const fois = (valeurs, f) => ({
   ingredients: (valeurs.ingredients ?? []).map(l => ({ ...l, g: l.g * f, ...Object.fromEntries(NUTRIMENTS.map(n => [n, l[n] == null ? l[n] : l[n] * f])) })),
 });
 
-/** Le repas prévu, en plus ou moins grande quantité (1 : comme prévu). */
-export const autreQuantite = (repas, facteur) => ({ ...repas, part: facteur, valeurs: fois(repas.valeurs, facteur) });
+/** Le repas prévu, en plus ou moins grande quantité (1 : comme prévu), même s'il est déjà noté dans une autre. */
+export function autreQuantite(repas, facteur) {
+  const f = facteur / (repas.facteur ?? 1);
+  return { ...repas, facteur, part: (repas.part ?? 1) * f, valeurs: fois(repas.valeurs, f) };
+}
 
 /** Une autre recette que celle prévue : la part cuite la plus proche de sa limite, sinon une assiette cuisinée. */
 export function autreRecette(contenu, { id, moment, jour, stock }) {

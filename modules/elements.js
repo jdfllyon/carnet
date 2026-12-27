@@ -13,8 +13,16 @@ export function el(balise, attributs = {}, ...enfants) {
   return e;
 }
 
-export const bouton = (texte, action, { classe = '', ...attributs } = {}) =>
-  el('button', { type: 'button', class: `bouton ${classe}`.trim(), onclick: action, ...attributs }, texte);
+/** `seul` : un second appui ne refait pas le geste ; le bouton ne revient que s'il a échoué. */
+export function bouton(texte, action, { classe = '', seul = false, ...attributs } = {}) {
+  let parti = false;
+  const uneFois = async ev => {
+    if (parti) return;
+    parti = true;
+    try { await action(ev); } catch (e) { parti = false; throw e; }
+  };
+  return el('button', { type: 'button', class: `bouton ${classe}`.trim(), onclick: seul ? uneFois : action, ...attributs }, texte);
+}
 
 export const carte = (titre, ...enfants) => el('section', { class: 'carte' }, titre && el('h2', { class: 'etiquette' }, titre), ...enfants);
 

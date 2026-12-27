@@ -91,8 +91,8 @@ export default async function suivi({ racine, aller, signaler, suite: [vue], raf
     return el('div', { class: 'proposition pile', 'data-proposition': x.type },
       el('h3', {}, `Proposition : ${titre}`), el('p', {}, x.raison), chiffres && el('p', {}, `Cible : ${x.cible} kcal par jour.`),
       el('div', { class: 'rangee egale' },
-        bouton('D’accord', () => garde(accepterProposition(x, s.jour)), { classe: 'principal', 'data-action': 'accord-objectif' }),
-        bouton('Garder', () => garde(garderObjectif(p.objectif, s.jour)), { 'data-action': 'garder-objectif' })));
+        bouton('D’accord', () => garde(accepterProposition(x, s.jour)), { classe: 'principal', seul: true, 'data-action': 'accord-objectif' }),
+        bouton('Garder', () => garde(garderObjectif(p.objectif, s.jour)), { seul: true, 'data-action': 'garder-objectif' })));
   }
 
   function signes() {

@@ -5,7 +5,7 @@ import { besoins } from '../moteur/energie.js';
 import { journeesTypes } from '../moteur/courses.js';
 import { prevoirJournee, semaineRepas } from '../moteur/repas.js';
 import { cuisiner } from '../moteur/stock.js';
-import { annuler, autreQuantite, dehors, aliment, autreRecette, lundisDeLAnnee, noterEntree, partsManquantes, totalJour, TAILLES_DEHORS } from '../moteur/saisie.js';
+import { annuler, autreQuantite, dehors, aliment, autreRecette, saute, lundisDeLAnnee, noterEntree, partsManquantes, totalJour, TAILLES_DEHORS } from '../moteur/saisie.js';
 
 const c = contenuRepas(), JOUR = '2027-01-04';
 const vide = { stock: [], mange: [] };
@@ -34,6 +34,22 @@ test('autre quantité : valeurs et grammes à proportion', () => {
   assert.equal(e.part, 0.5);
   assert.ok(Math.abs(e.valeurs.kcal - repas.valeurs.kcal / 2) < 1e-6);
   assert.equal(e.valeurs.ingredients[0].g, repas.valeurs.ingredients[0].g / 2);
+});
+
+test('autre quantité d’un repas déjà noté : toujours par rapport au repas prévu', () => {
+  const repas = { ...journee().repas[0], part: 0.8 };             // une collation proposée à 80 %
+  const moitie = autreQuantite(repas, 0.5), apres = autreQuantite(moitie, 1.5);
+  assert.ok(Math.abs(apres.valeurs.kcal - repas.valeurs.kcal * 1.5) < 1e-6);
+  assert.ok(Math.abs(apres.part - 1.2) < 1e-9, 'la part sert au compte des œufs');
+  assert.equal(apres.facteur, 1.5);
+  assert.ok(Math.abs(autreQuantite(apres, 1).valeurs.kcal - repas.valeurs.kcal) < 1e-6);
+});
+
+test('un repas sauté compte zéro, sans rien d’inconnu', () => {
+  const e = noterEntree(c, vide, JOUR, saute('collation')).entree;
+  assert.equal(e.nom, 'Rien mangé');
+  const t = totalJour([e]);
+  assert.deepEqual([t.kcal, t.proteines, t.au_moins, t.estimee], [0, 0, [], false]);
 });
 
 test('repas dehors : calories estimées, le reste inconnu', () => {
