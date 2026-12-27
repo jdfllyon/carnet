@@ -47,6 +47,7 @@ export function creerCopie({ fetch, base, adresse, reseau = globalThis }) {
   }
 
   async function essayer() {
+    await noter({ en_attente: true });   // app fermée en plein envoi : il repartira au prochain lancement
     const cible = await acces(base, adresse, CHEMIN);
     if (cible.etat) return noter({ etat: cible.etat, en_attente: true });
     for (let essai = 1; ; essai++) {

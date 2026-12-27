@@ -24,14 +24,17 @@ export default async function libre({ racine, aller, signaler }) {
     carte('Dans le programme', choix('Remplace l’endurance', [[false, 'En plus'], [true, 'Remplace l’endurance']], remplace, v => { remplace = v; dessiner(); })),
     bouton('Enregistrer', enregistrer, { classe: 'principal large', 'data-action': 'enregistrer' }));
 
+  let parti = false;
   async function enregistrer() {
+    if (parti) return;
+    parti = true;
     const t = Date.now(), debut = t - minutes * 60000;
     try {
       await base.ecrire('seances', {
         jour: jourLocal(new Date(debut)), heure: heureLocale(debut), instant: debut, debut: dateLocale(debut), fin: dateLocale(t), genre: 'libre', place: null, activite,
         duree_s: minutes * 60, ...(distance ? { distance_m: distance } : {}), ...(remplace ? { remplace_endurance: true } : {}),
       });
-    } catch (e) { return signaler(`Pas enregistré : ${e.message}`); }
+    } catch (e) { parti = false; return signaler(`Pas enregistré : ${e.message}`); }
     copier(signaler);
     aller('aujourdhui');
   }

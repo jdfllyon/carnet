@@ -42,6 +42,11 @@ describe('séance complète', () => {
     assert.deepEqual(cibles([9, 8]), [9, 8, 8]);
     assert.deepEqual(cibles([12, 7, 9]), [10, 7, 9]);
   });
+  test('sans élastique, les pompes se font à l’étape du dessous', () => {
+    const e = etatAvec({ sem: semaine(6), exercices: { pompes: { position: 5 } } });
+    const p = construire(e, { materiel: { elastiques: false } }).etapes.find(x => x.ex === 'pompes');
+    assert.deepEqual([p.position, p.charge], [4, null]);
+  });
   test('chaque série porte son niveau, sa charge et son côté', () => {
     const m = construire(etatAvec({ sem: semaine(1), exercices: { rowing_un_bras: { charge: '6 kg' } } }));
     const x = m.etapes.find(e => e.ex === 'rowing_un_bras');

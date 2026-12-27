@@ -1,7 +1,7 @@
 // Cindy : une boucle de trois mouvements pendant un temps donné.
 
 import { ecartJours } from './dates.js';
-import { echelle, positionDe } from './programme.js';
+import { echelle, positionDe, sansElastique } from './programme.js';
 import { arrete, effetCourbatures, estAllegee } from './progression.js';
 
 const PAS_S = 300;
@@ -25,9 +25,10 @@ export function construireCindy(contenu, etat, { semaine, courbatures, materiel 
   if (minutes != null && cindy.echauffement_s + duree_s > minutes * 60) return null;
 
   const { sans_barre, avec_barre } = cindy.mouvements.tirage;
-  let tirage = materiel.barre ? avec_barre : sans_barre;
+  const manque = ex => materiel.elastiques === false && sansElastique(programme, ex, etat.exercices[ex]?.position ?? 0) === null;
+  let tirage = materiel.barre && !manque(avec_barre.ex) ? avec_barre : sans_barre;
   const { remplacant } = programme.exercices[tirage.ex];
-  if (remplacant && materiel.elastique_tour_de_pied === false) tirage = { ...tirage, ex: remplacant, nom: programme.exercices[remplacant].nom, par: 'bras' };
+  if (remplacant && (materiel.elastique_tour_de_pied === false || manque(tirage.ex))) tirage = { ...tirage, ex: remplacant, nom: programme.exercices[remplacant].nom, par: 'bras' };
   const mouvements = [tirage, cindy.mouvements.pompes, cindy.mouvements.squats]
     .filter(m => !arrete(etat.exercices[m.ex], jour))
     .map(m => {

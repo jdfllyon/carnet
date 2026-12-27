@@ -2,7 +2,7 @@
 // Quand plusieurs réductions s'appliquent, la plus forte l'emporte ; elles ne se multiplient jamais.
 
 import { ecartJours } from './dates.js';
-import { chargeDe, exercicesSeance, infosSemaine, numeroContenu } from './programme.js';
+import { chargeDe, exercicesSeance, infosSemaine, numeroContenu, sansElastique } from './programme.js';
 import { arrete, effetCourbatures, enDebut, estAllegee, niveauxApresTest, positionsDe, preparer, testRecent, testsDus } from './progression.js';
 
 // Même calcul de durée que le tableau « Vue d'ensemble » du programme.
@@ -26,7 +26,7 @@ function testsDeSeance(contenu, e, semaine, jour, materiel, reduite) {
   const { exercices, tests: T } = contenu.programme;
   const du = e.semaine ? e.testMuscuDu : testsDus(contenu, e, semaine, jour).muscu;
   if (!du || reduite) return [];
-  const types = du === 'depart' ? ['gainage_creux_s'] : ['gainage_creux_s', 'pompes_sol', ...(materiel.barre ? ['tractions'] : [])];
+  const types = du === 'depart' ? ['gainage_creux_s'] : du === 'pompes' ? ['pompes_sol'] : ['gainage_creux_s', 'pompes_sol', ...(materiel.barre ? ['tractions'] : [])];
   return types
     .filter(type => {
       const x = e.exercices[TESTS[type].ex];
@@ -89,6 +89,7 @@ export function construireMuscu(contenu, etat, {
   const nouveaux = tests && testsComplets(contenu, e, semaine, jour) ? niveauxApresTest(programme, tests, materiel) : {};
 
   const positions = { ...positionsDe(programme, e), ...nouveaux };
+  if (materiel.elastiques === false) for (const ex of Object.keys(positions)) positions[ex] = sansElastique(programme, ex, positions[ex]) ?? positions[ex];
   const lister = court => exercicesSeance(programme, modele, numero, {
     materiel, positions,
     connus: !debut && (allegee || enReprise || court) ? Object.keys(e.exercices).filter(ex => e.exercices[ex].fait > 0) : null,
@@ -119,7 +120,7 @@ export function construireMuscu(contenu, etat, {
         ex: x.ex, nom: mur ? 'Pompes contre un mur' : x.nom, serie: i + 1, sur: n, min: x.min, max: x.max,
         cible: Math.min(x.max, derniers?.[i] ?? derniers?.at(-1) ?? x.min),
         tenue: x.tenue, par: x.par, repos_s: duo ? V.duo.repos_s : x.repos_s, reserve: reserveDe(x), position,
-        charge: charge && { type: charge, derniere: connu?.charge ?? null }, ...(mur ? { mur } : {}),
+        charge: charge && { type: charge, derniere: (x.ex in nouveaux && nouveaux[x.ex] !== connu?.position ? null : connu?.charge) ?? null }, ...(mur ? { mur } : {}),
       })) };
     });
     const etapes = ranger(blocs);

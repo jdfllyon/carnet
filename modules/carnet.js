@@ -70,7 +70,10 @@ export async function copier(signaler) {
     const r = await copie.envoyer();
     if (r.etat === 'jeton_refuse') signaler('Séance enregistrée sur le téléphone. La copie est refusée : le jeton GitHub est à renouveler.');
     else if (r.etat === 'copie_existante') signaler('Séance enregistrée sur le téléphone. Une autre copie est dans le dépôt : dans les Réglages, choisis de la restaurer ou de la remplacer.');
-    else if (r.etat === 'erreur') signaler(`Séance enregistrée sur le téléphone. La copie a échoué : ${r.message}`);
+    else if (r.etat === 'sans_jeton' && !await base.secret('sans_jeton_dit')) {
+      await base.garderSecret('sans_jeton_dit', true);
+      signaler('Enregistré sur le téléphone seulement : sans jeton GitHub, il n’y a pas de copie. Il se colle dans les Réglages.');
+    } else if (r.etat === 'erreur') signaler(`Séance enregistrée sur le téléphone. La copie a échoué : ${r.message}`);
   } catch (e) { signaler(`La copie a échoué : ${e.message}`); }
 }
 

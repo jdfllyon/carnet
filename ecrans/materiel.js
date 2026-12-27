@@ -2,15 +2,16 @@
 
 import { bouton, carte, choix, el } from '../modules/elements.js';
 import * as base from '../modules/base.js';
-import { nomsElastiques } from '../modules/carnet.js';
+import { evenement, nomsElastiques } from '../modules/carnet.js';
 
-const OBJETS = [['elastiques', 'Élastiques'], ['poignees', 'Poignées de pompes'], ['sac', 'Sac à dos lesté'], ['barre', 'Barre de traction'], ['roue', 'Roue abdominale']];
+// Seulement ce qui change les séances.
+const OBJETS = [['elastiques', 'Élastiques'], ['barre', 'Barre de traction'], ['roue', 'Roue abdominale']];
 
 export async function formulaireMateriel(contenu) {
   const materiel = { ...contenu.profil.materiel, elastique_tour_de_pied: contenu.profil.elastique_tour_de_pied ?? null, ...await base.reglage('materiel') };
   let noms = await nomsElastiques();
   const zone = el('div', { class: 'pile' });
-  const garderNoms = () => base.regler('elastiques', noms.map(n => n.trim()).filter(Boolean));
+  const garderNoms = () => base.regler('elastiques', noms);
   const changer = async (cle, v) => { materiel[cle] = v; await base.regler('materiel', materiel); dessiner(); };
 
   function dessiner() {
@@ -20,8 +21,15 @@ export async function formulaireMateriel(contenu) {
         materiel.elastiques && [el('p', {}, 'Ton élastique fait-il un tour complet autour de chaque pied ?'),
           choix('Tour de pied', [[true, 'Oui'], [false, 'Non'], [null, 'Pas vérifié']], materiel.elastique_tour_de_pied, v => changer('elastique_tour_de_pied', v))]),
       materiel.elastiques && carte('Élastiques, du plus léger au plus fort', ...noms.map((nom, i) => el('div', { class: 'ligne-elastique' },
-        el('input', { type: 'text', value: nom, 'aria-label': `Élastique ${i + 1}`, maxlength: 30, onchange: async ev => { noms[i] = ev.target.value; await garderNoms(); } }),
-        bouton('Retirer', async () => { noms.splice(i, 1); await garderNoms(); dessiner(); }, { classe: 'lien' }))),
+        el('input', { type: 'text', value: nom, 'aria-label': `Élastique ${i + 1}`, maxlength: 30, onchange: async ev => {
+          const vers = ev.target.value.trim(), de = noms[i];
+          if (!vers) { ev.target.value = de; return; }
+          if (vers === de) return;
+          noms[i] = vers;
+          await garderNoms();
+          await evenement('elastique', { de, vers });   // les charges déjà notées suivent le nouveau nom
+        } }),
+        noms.length > 1 && bouton('Retirer', async () => { noms.splice(i, 1); await garderNoms(); dessiner(); }, { classe: 'lien' }))),
       bouton('Ajouter un élastique', async () => { noms.push(`élastique ${noms.length + 1}`); await garderNoms(); dessiner(); }, { classe: 'lien' })));
   }
   dessiner();

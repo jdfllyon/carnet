@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromePresent } from './pilote.mjs';
-import { AUJOURDHUI, neuf, ouvrirCarnet, passe } from './carnet.mjs';
+import { AUJOURDHUI, jouerMuscu, neuf, ouvrirCarnet, passe } from './carnet.mjs';
 import { paquet } from '../exemples/paquet.js';
 import { ajouterJours } from '../../moteur/dates.js';
 
@@ -94,4 +94,92 @@ test('une copie étrangère dans le dépôt : l’app le dit après la séance',
     return vu;
   });
   assert.match(message ?? '', /Réglages/);
+});
+
+test('écrans : conseils, bilan, charges, réglages', options, async t => {
+  const o = await ouvrirCarnet(paquet, passe(paquet, 8, { jusqua: 8 }));
+  t.after(() => o.nav.fermer());
+
+  await t.test('courbatures partout après 7 jours : le conseil de consulter est là', async () => {
+    await o.action('commencer');
+    await o.toucher('[data-valeur="encore"]');
+    await o.nav.attendre(contient('Vois un médecin ou un kiné'));
+  });
+
+  await t.test('questionnaire qui expire demain : le bilan s’affiche', async () => {
+    await o.remplir(paquet, { seances: [], evenements: [{ id: 'q', jour: ajouterJours(AUJOURDHUI, -364), heure: '07:00:00', type: 'questionnaire', resultat: 'non' }] });
+    await o.action('commencer');
+    await o.action('partir');
+    await jouerMuscu(o);
+    await o.nav.attendre(contient('questionnaire de santé'));
+  });
+
+  await t.test('la charge acceptée au départ survit aux tests remis', async () => {
+    await o.remplir(paquet, passe(paquet, 28));
+    await o.action('commencer');
+    await o.toucher('[data-valeur="legeres"]');
+    await o.toucher('[data-valeur="true"]');
+    await o.action('partir');
+    await o.visible('[data-action="echauffement-fini"]');
+    await o.nav.evaluer(async () => {
+      const base = await import('/modules/base.js'), s = (await base.tout('seances')).find(x => !x.fin);
+      s.en_cours.charges = { rowing_assis: 'fort' };
+      await base.ecrire('seances', s);
+    });
+    await o.rouvrir();
+    await o.action('reprendre');
+    await o.action('echauffement-fini');
+    await o.action('tests-plus-tard');
+    await o.visible('[data-action="serie-faite"]');
+    const enCours = (await o.table('seances')).find(x => !x.fin).en_cours;
+    assert.equal(enCours.charges.rowing_assis, 'fort');
+  });
+
+  await t.test('deux appuis sur « Enregistrer » : une seule activité', async () => {
+    await o.remplir(paquet, neuf());
+    await o.aller('libre');
+    await o.visible('[data-action="enregistrer"]');
+    await o.nav.evaluer(() => { const b = document.querySelector('[data-action="enregistrer"]'); b.click(); b.click(); });
+    await o.visible('.ecran-aujourdhui');
+    assert.equal((await o.table('seances')).length, 1);
+  });
+
+  await t.test('remplacer la copie du dépôt : la phrase dit ce qui est remplacé', async () => {
+    await o.nav.evaluer(async () => (await import('/modules/base.js')).garderSecret('copie', { etat: 'copie_existante', date: null, en_attente: true }));
+    await o.aller('reglages');
+    await o.action('remplacer-copie');
+    await o.nav.attendre(contient('La copie du dépôt sera remplacée'));
+  });
+
+  await t.test('en entretien, le test de pompes se redemande', async () => {
+    const j = passe(paquet, 125);
+    for (const s of j.seances) if (s.tests?.pompes_sol) s.tests.pompes_sol = 8;
+    await o.remplir(paquet, j);
+    await o.aller('reglages');
+    await o.action('test-pompes');
+    await o.nav.attendre(contient('Le test viendra'));
+  });
+  assert.deepEqual(await o.erreurs(), []);
+});
+
+test('dos sensible : la note du dos est demandée avant d’enregistrer', options, async t => {
+  const j = passe(paquet, 40);
+  for (const s of j.seances.filter(x => x.genre === 'rameur').slice(-2)) s.dos = 4;
+  const o = await ouvrirCarnet(paquet, j);
+  t.after(() => o.nav.fermer());
+  await o.aller('bibliotheque');
+  await o.visible('[data-modele="C1"]');
+  assert.match(await o.nav.evaluer(() => document.querySelector('[data-modele="C1"]').innerText), /dos sensible/);
+  await o.toucher('[data-modele="E7"] [data-action="faire"]');
+  await o.action('partir');
+  await o.action('relancer');
+  await o.visible('[data-action="pause"]');
+  await o.avancer(300);
+  await o.action('pause');
+  await o.action('terminer');
+  await o.nav.attendre(() => document.querySelector('[data-action="enregistrer"]')?.disabled === true);
+  await o.toucher('[aria-label="Gêne au dos"] [data-valeur="1"]');
+  await o.action('enregistrer');
+  await o.visible('.ecran-aujourdhui');
+  assert.deepEqual(await o.erreurs(), []);
 });

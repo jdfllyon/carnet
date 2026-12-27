@@ -399,5 +399,8 @@ describe('séance choisie dans la bibliothèque', () => {
     const dos = imposer(etatAvec([recent('E4', 'technique', { dos: 4 }), recent('E1', 'cadence', { dos: 4 })]), 'E7');
     assert.equal(dos.ecart_cran, -2);
   });
+  test('un seul rameur par jour', () => {
+    assert.match(imposer(etatAvec([[JOUR, 'E4', 'technique']]), 'E7').impossible, /aujourd’hui/);
+  });
   test('temps trop court', () => assert.ok(imposer(etat(), 'E7', { minutes: 10 }).impossible));
 });

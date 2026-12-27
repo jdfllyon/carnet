@@ -81,10 +81,13 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
 
     let reglage = null;
     if (e.charge && !enTenue) {
-      const valeur = S.chargeDe(session.seance, e.ex) ?? chargeProposee(contenu, e, s.elastiques);
+      // un élastique retiré ou renommé depuis ne peut plus être choisi
+      const connue = S.chargeDe(session.seance, e.ex);
+      const valide = connue != null && (e.charge.type !== 'elastique' || s.elastiques.includes(connue));
+      const valeur = valide ? connue : chargeProposee(contenu, e, s.elastiques);
       const poserCharge = v => session.changer(x => S.charger(x, e.ex, v), { montrer: e.charge.type !== 'sac' });
       reglage = reglageCharge(e, valeur, s.elastiques, poserCharge);
-      if (S.chargeDe(session.seance, e.ex) == null) poserCharge(valeur);
+      if (!valide) poserCharge(valeur);
     }
 
     poser('',
@@ -235,7 +238,9 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
     x.plan = m.plan;
     x.prevues = m.prevues;
     const suivi = S.debutSeries(m.etapes.filter(y => !x.douleurs.includes(y.ex)));
-    x.en_cours = { ...x.en_cours, ...suivi, avant: dernieres, niveaux: changes, phase: changes.length ? 'niveaux' : suivi.phase };
+    // les charges acceptées avant la séance restent, sauf là où le test change l'étape
+    const charges = Object.fromEntries(Object.entries(x.en_cours.charges).filter(([ex]) => !changes.some(n => n.ex === ex)));
+    x.en_cours = { ...x.en_cours, ...suivi, charges, avant: dernieres, niveaux: changes, phase: changes.length ? 'niveaux' : suivi.phase };
   });
 
   function tests() {
@@ -299,7 +304,7 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
         gardee && carte(null,
           el('p', { class: 'titre' }, `${x.series.length} série${x.series.length > 1 ? 's' : ''} sur ${x.prevues}, en ${duree} min`),
           mieux.length > 0 && el('p', {}, `Mieux que la dernière fois : ${mieux.map(ex => nomExercice(contenu, ex).toLowerCase()).join(', ')}.`),
-          el('p', {}, prochaine.place ? `Demain, au choix : ${nomChoix(prochaine)}.` : prochaine.ouverture ? `La semaine suivante s’ouvre ${ecrireJour(prochaine.ouverture)}.` : 'Demain : repos ou marche.')),
+          el('p', {}, !prochaine ? 'Demain, le questionnaire de santé sera à refaire.' : prochaine.place ? `Demain, au choix : ${nomChoix(prochaine)}.` : prochaine.ouverture ? `La semaine suivante s’ouvre ${ecrireJour(prochaine.ouverture)}.` : 'Demain : repos ou marche.')),
         rameur && gardee && carte('Pour enchaîner', el('p', {}, `${nomChoix(rameur)}, ${Math.round(rameur.duree_min)} min`), bouton('Commencer le rameur', () => aller(`avant/${rameur.place}`), { 'data-action': 'enchainer' })),
         el('div', { class: 'bas' }, bouton('Retour à aujourd’hui', () => aller('aujourdhui'), { classe: 'principal large', 'data-action': 'fini' })));
     } catch (e) {

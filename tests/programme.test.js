@@ -53,4 +53,9 @@ describe('exercices d’une séance', () => {
     assert.deepEqual([e.par, e.min, e.max, e.series], ['bras', 8, 10, 3]);
     assert.equal(noms('A', 6, { materiel: { elastique_tour_de_pied: null } })[1], 'rowing_assis');
   });
+  test('sans élastique : le remplaçant, ou rien ; les pompes restent au sol', () => {
+    const sans = { elastiques: false };
+    assert.deepEqual(noms('A', 9, { materiel: sans }), ['pompes', 'rowing_un_bras', 'fentes', 'releves_genoux']);
+    assert.deepEqual([positionMax(programme, 'pompes', sans), positionMax(programme, 'pompes', { elastiques: true })], [4, 5]);
+  });
 });

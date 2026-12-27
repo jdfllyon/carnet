@@ -121,7 +121,9 @@ export default function conduireRameur({ racine, s, session, finir, signaler }) 
         ici();
       } }), el('small', {}, unite));
     const notes = (cle, titre, de) => [el('h3', {}, titre), choix(titre, Array.from({ length: 11 - de }, (_, i) => [i + de, String(i + de)]), saisie[cle], v => garder(cle, v), 'notes')];
-    const manque = () => (testFini && !saisie.test_m && !saisie.sans_test) || (premierCran && vus.length > 0 && !saisie.cran_retenu);
+    const manque = () => (testFini && !saisie.test_m && !saisie.sans_test) || (premierCran && vus.length > 0 && !saisie.cran_retenu)
+      // tant que le dos est sensible, sa note décide de la suite
+      || (c().dos_a_noter && saisie.dos == null);
     const valider = bouton('Enregistrer', enregistrer, { classe: 'principal large', disabled: manque(), 'data-action': 'enregistrer' });
 
     racine.replaceChildren(el('div', { class: 'seance' },
@@ -132,7 +134,7 @@ export default function conduireRameur({ racine, s, session, finir, signaler }) 
       testFini && carte('Test', nombre('test_m', 'Distance des 10 minutes', 'm', 5000, () => { valider.disabled = manque(); }),
         choix('Test sans mesure', [['plus_tard', 'Pas de mesure : le refaire plus tard'], ['refuse', 'Pas de mesure : ne plus le demander']], saisie.sans_test, v => garder('sans_test', v), 'liste')),
       carte('Sur la console, si tu veux', nombre('distance_m', 'Distance', 'm', 60000), nombre('watts', 'Watts moyens', 'W', 1000), nombre('cadence', 'Cadence moyenne', 'coups/min', 60)),
-      carte('Ressenti, sur 10', ...notes('effort', 'Effort', 1).flat(), ...notes('dos', 'Gêne au dos', 0).flat()),
+      carte('Ressenti, sur 10', c().dos_a_noter && el('p', {}, 'Note ton dos : la prochaine séance en dépend.'), ...notes('effort', 'Effort', 1).flat(), ...notes('dos', 'Gêne au dos', 0).flat()),
       carte('Cette séance', choix('Avis', [['refaire', 'À refaire'], ['eviter', 'À éviter']], saisie.avis, v => garder('avis', saisie.avis === v ? null : v))),
       el('div', { class: 'bas' }, valider)));
   }

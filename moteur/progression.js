@@ -6,6 +6,12 @@ import { chargeDe, DERNIERE_SEMAINE_DEBUT, echelle, exercicesSeance, infosSemain
 export const exercice = (e, ex) =>
   (e.exercices[ex] ??= { position: 0, reussis: 0, sous: 0, attente: null, derniers: null, fait: 0, bloque: false, douleur: null, douleurs: 0 });
 
+/** Change l'étape d'un exercice ; la charge de l'ancienne étape ne vaut plus pour une autre. */
+export function placer(x, position, reste = {}) {
+  if (x.position !== position) x.charge = null;
+  Object.assign(x, { position, reussis: 0, derniers: null, ...reste });
+}
+
 export const testRecent = (e, type, jour, delai) =>
   e.tests.some(t => t.type === type && ecartJours(t.jour, jour) < delai);
 
@@ -60,13 +66,13 @@ export function appliquerReponses(contenu, e, { jour, courbatures, reponses_doul
     const x = exercice(e, ex);
     x.douleur = null;
     if (reponse === 'presente') x.bloque = true;
-    else if (x.position > 0) Object.assign(x, { position: x.position - 1, reussis: 0, derniers: null });
+    else if (x.position > 0) placer(x, x.position - 1);
     else if (ex === 'pompes') x.mur = true;
     else x.retire = ajouterJours(jour, 7);
   }
   for (const c of changements) {
     const x = exercice(e, c.ex);
-    if (c.accepte) Object.assign(x, { position: c.vers, reussis: 0, sous: 0, derniers: null });
+    if (c.accepte) placer(x, c.vers, { sous: 0 });
     else Object.assign(x, { reussis: Math.min(x.reussis, 1), sous: Math.min(x.sous, 1) });
   }
 }
@@ -95,7 +101,7 @@ export function apresMuscu(contenu, e, seance, semaine) {
   if (tests.length || seance.tests_refuses) {
     if (e.testMuscuDu === 'complet') {
       const niveaux = niveauxApresTest(contenu.programme, seance.tests ?? {}, seance.materiel);
-      for (const [ex, position] of Object.entries(niveaux)) Object.assign(exercice(e, ex), { position, reussis: 0, sous: 0, derniers: null });
+      for (const [ex, position] of Object.entries(niveaux)) placer(exercice(e, ex), position, { sous: 0 });
     }
     e.testMuscuDu = null;
   }
@@ -200,10 +206,10 @@ export function niveauxApresTest(programme, resultats, materiel = {}) {
   return sortie;
 }
 
-/** Position de chaque exercice. Les pompes pieds surélevés suivent les pompes tant qu'elles n'ont pas été faites. */
+/** Position de chaque exercice. Les pompes pieds surélevés suivent les pompes tant qu'elles n'ont été ni faites ni réglées à la main. */
 export function positionsDe(programme, e) {
   const positions = Object.fromEntries(Object.entries(e.exercices).map(([ex, x]) => [ex, x.position]));
-  if (programme.exercices.pompes_pieds_sureleves && !e.exercices.pompes_pieds_sureleves?.fait) {
+  if (programme.exercices.pompes_pieds_sureleves && !e.exercices.pompes_pieds_sureleves?.fait && !e.exercices.pompes_pieds_sureleves?.choisi) {
     positions.pompes_pieds_sureleves = positionDe(programme, 'pompes_pieds_sureleves', niveauDe(programme, 'pompes', positions.pompes ?? 0));
   }
   return positions;

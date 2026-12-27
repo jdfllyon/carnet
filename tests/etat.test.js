@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { contenu } from './exemples/contenu.js';
 import { libre, muscu, rameur } from './exemples/journal.js';
 import { ajouterJours } from '../moteur/dates.js';
+import { positionsDe } from '../moteur/progression.js';
 import { appliquer, avancer, cindyPossible, enregistrer, etatInitial, peutOuvrir, rejouer, seancesOuvertes } from '../moteur/etat.js';
 
 const L = '2027-01-04';
@@ -215,6 +216,54 @@ describe('questionnaire', () => {
       { id: 'a', jour: j(60), heure: '08:00:00', type: 'arret', cause: 'sante', accord },
     ];
     for (const accord of [false, true]) assert.equal(seancesOuvertes(etat(semainesFaites(6), j(60), evenements(accord)), j(60)), accord);
+  });
+});
+
+describe('défauts trouvés à la relecture', () => {
+  const sac = (jour, modele = 'A', reste = {}) => {
+    const s = muscu(jour, modele, { exercices: { rowing_un_bras: [10, 10] }, ...reste });
+    for (const x of s.series) x.charge = 14;
+    return s;
+  };
+  const charge = e => e.exercices.rowing_un_bras.charge ?? null;
+  const evt = (jour, type, reste) => ({ id: type, jour, heure: '20:00:00', type, ...reste });
+
+  test('une étape différente ne garde pas l’ancienne charge', () => {
+    assert.equal(charge(etat([sac(j(0))], j(1))), 14);
+    assert.equal(charge(etat([sac(j(0))], j(1), [evt(j(0), 'position', { ex: 'rowing_un_bras', position: 1 })])), null);
+    const e = etat([...semainesFaites(6), sac(j(42))], j(43), [evt(j(41), 'position', { ex: 'rowing_un_bras', position: 1 })]);
+    assert.equal(charge(e), 14);
+    assert.equal(charge(avancer(contenu, e, j(42 + 40))), null, 'longue reprise');
+    const douleur = sac(j(42), 'A', { douleurs: ['rowing_un_bras'] });
+    const apres = etat([...semainesFaites(6), douleur, muscu(j(45), 'B', { reponses_douleur: { rowing_un_bras: 'absente' } })], j(45), [evt(j(41), 'position', { ex: 'rowing_un_bras', position: 1 })]);
+    assert.deepEqual([apres.exercices.rowing_un_bras.position, charge(apres)], [0, null]);
+  });
+  test('un élastique renommé garde sa place', () => {
+    const s = muscu(j(0), 'B', { exercices: { rowing_assis: [12, 12] } });
+    for (const x of s.series) x.charge = 'moyen';
+    assert.equal(etat([s], j(1), [evt(j(1), 'elastique', { de: 'moyen', vers: 'rouge' })]).exercices.rowing_assis.charge, 'rouge');
+  });
+  test('« Trouver son cran » reste à faire tant que le cran n’est pas retenu', () => {
+    const faites = reste => etat([rameur(j(0), 'cran', 'crans', { premiere: 0, ...reste })], j(1)).rameur.faites;
+    assert.deepEqual([faites({}), faites({ cran_retenu: 8 })], [0, 1]);
+  });
+  test('Cindy arrêtée à l’échauffement : la douleur compte, pas l’entraînement', () => {
+    const e = etat([{ ...rameur(j(0), null, null), genre: 'cindy', place: 'cindy', prevue_s: 600, faite_s: 0, tours: 0, douleurs: ['pompes'] }], j(1));
+    assert.deepEqual([e.derniereMuscu, e.groupes, e.cindy, e.exercices.pompes.douleur], [null, [], [], j(0)]);
+  });
+  test('en entretien, un test de pompes se redemande sans toucher aux niveaux', () => {
+    const seances = [...semainesFaites(12), muscu(j(84), 'A', { tests: { pompes_sol: 8 } }), muscu(j(87), 'B')];
+    const demande = evt(j(112), 'test_pompes');
+    const passees = [...seances, muscu(j(91), 'A'), muscu(j(98), 'B'), muscu(j(105), 'A'), muscu(j(110), 'B')];
+    const e = etat(passees, j(113), [demande]);
+    assert.equal(e.testMuscuDu, 'pompes');
+    const position = e.exercices.pompes.position;
+    const fini = enregistrer(contenu, e, muscu(j(113), 'A', { tests: { pompes_sol: 14 } }));
+    assert.deepEqual([cindyPossible(contenu, fini), fini.testMuscuDu, fini.exercices.pompes.position], [true, null, position]);
+  });
+  test('un niveau choisi à la main avant la première fois est gardé', () => {
+    const e = etat([], j(1), [evt(j(0), 'position', { ex: 'pompes_pieds_sureleves', position: 2 })]);
+    assert.equal(positionsDe(contenu.programme, e).pompes_pieds_sureleves, 2);
   });
 });
 

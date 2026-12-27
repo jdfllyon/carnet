@@ -3,7 +3,7 @@
 
 import { ecartJours } from './dates.js';
 import { autreModele, DERNIERE_SEMAINE_DEBUT, infosSemaine, niveauDe, positionDe } from './programme.js';
-import { apresMuscu, appliquerReponses, exercice, finaliserPassages, noterDouleurs, testsDus } from './progression.js';
+import { apresMuscu, appliquerReponses, exercice, finaliserPassages, noterDouleurs, placer, testsDus } from './progression.js';
 import { apresRameur } from './rameur.js';
 
 export function etatInitial() {
@@ -21,7 +21,7 @@ export function etatInitial() {
     derniereMuscu: null,
     groupes: [],                // groupes travaillés à la dernière muscu
     exercices: {},
-    testMuscuDu: 'depart',      // 'depart', 'complet' ou null
+    testMuscuDu: 'depart',      // 'depart', 'complet', 'pompes' (redemandé en entretien) ou null
     tests: [],                  // {jour, type, valeur}
     rameur: { faites: 0, cran: null, cranFixe: 0, testDu: false, seances: [], avis: {} },
     cindyChoisie: false,
@@ -121,7 +121,7 @@ function traiterArret(contenu, e, jour) {
   if (e.mode === 'programme' && !e.reprise && commence <= DERNIERE_SEMAINE_DEBUT) {
     e.semaine = null;
     e.suivant = 1;
-    for (const x of Object.values(e.exercices)) Object.assign(x, { position: 0, reussis: 0, sous: 0, attente: null, derniers: null });
+    for (const x of Object.values(e.exercices)) placer(x, 0, { sous: 0, attente: null });
     return;
   }
   // e.suivant est encore le numéro de la semaine interrompue : il n'avance qu'à la clôture.
@@ -135,9 +135,9 @@ function traiterArret(contenu, e, jour) {
 function abaisser(contenu, e, commence) {
   const { programme } = contenu, R = programme.reprise.longue;
   for (const [ex, x] of Object.entries(e.exercices)) {
-    x.position = ex === 'pompes' ? Math.max(0, x.position - R.pompes_etapes_en_moins)
+    const position = ex === 'pompes' ? Math.max(0, x.position - R.pompes_etapes_en_moins)
       : positionDe(programme, ex, Math.max(1, niveauDe(programme, ex, x.position) - R.niveaux_en_moins));
-    Object.assign(x, { reussis: 0, sous: 0, attente: null, derniers: null });
+    placer(x, position, { sous: 0, attente: null });
   }
   if (e.mode !== 'programme' || commence === programme.duree_semaines) return changerMode(contenu, e, 'entretien');
   const { phase } = infosSemaine(programme, commence);
@@ -177,6 +177,9 @@ function noter(contenu, e, seance) {
       if (valide) e.modele = autreModele(seance.modele);
     } else if (seance.genre === 'rameur') {
       apresRameur(e, seance, valide);
+    } else if (!seance.faite_s) {   // arrêtée à l'échauffement : seules les réponses et la douleur comptent
+      appliquerReponses(contenu, e, seance);
+      noterDouleurs(e, seance);
     } else {
       appliquerReponses(contenu, e, seance);
       if (e.exercices.pompes) e.exercices.pompes.mur = false;
@@ -196,7 +199,9 @@ const effets = {
     if (v.cause === 'sante' && e.questionnaire) e.questionnaire = { ...e.questionnaire, ouvert: !!v.accord };
   },
   courbatures: (c, e, v) => finaliserPassages(e, v.valeurs, c),
-  position: (c, e, v) => Object.assign(exercice(e, v.ex), { position: v.position, reussis: 0, sous: 0, attente: null, derniers: null }),
+  position: (c, e, v) => placer(exercice(e, v.ex), v.position, { sous: 0, attente: null, choisi: true }),
+  elastique: (c, e, v) => { for (const x of Object.values(e.exercices)) if (x.charge === v.de) x.charge = v.vers; },
+  test_pompes: (c, e) => { if (e.mode === 'entretien') e.testMuscuDu ??= 'pompes'; },
   blocage: (c, e, v) => { exercice(e, v.ex).bloque = true; },
   deblocage: (c, e, v) => Object.assign(exercice(e, v.ex), { bloque: false, douleur: null, douleurs: 0, retire: null }),
   avis: (c, e, v) => { e.rameur.avis[v.modele] = v.avis; },

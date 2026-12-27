@@ -8,7 +8,7 @@ import { construireCindy } from '../moteur/cindy.js';
 import { arretee } from '../moteur/horloge.js';
 import { construireMuscu } from '../moteur/muscu.js';
 import { arrete, preparer, propositions, questionsAvant } from '../moteur/progression.js';
-import { choisirRameur, imposerRameur, proposerCran, segments } from '../moteur/rameur.js';
+import { choisirRameur, dosSensible, imposerRameur, proposerCran, segments } from '../moteur/rameur.js';
 import { semaineCourante } from './bibliotheque.js';
 import { debutSeries } from '../moteur/suivi.js';
 import { chargeProposee } from './charge.js';
@@ -102,12 +102,14 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
       const fin = [];
       if (repondu()) {
         const commun = { semaine, modele: c.modele, jour, materiel: s.materiel, ...donnees() };
-        const offres = propositions(contenu, etat, semaine, commun);
+        // seulement pour ce qui se fait aujourd'hui : une version courte ou des courbatures peuvent retirer un exercice
+        const sansChangement = construireMuscu(contenu, etat, { ...commun, minutes, changements: [], lendemain: c.lendemain });
+        const offres = propositions(contenu, etat, semaine, commun).filter(o => sansChangement?.etapes.some(e => e.ex === o.ex));
         const changements = offres.filter(o => o.ex in acceptes).map(({ ex, de, vers, sens }) => ({ ex, de, vers, sens, accepte: acceptes[ex] }));
         const args = { ...commun, minutes, changements, lendemain: c.lendemain };
         const m = construireMuscu(contenu, etat, args);
         if (m?.attente) fin.push(attente());
-        else if (!m?.prevues) fin.push(carte('Rien de possible aujourd’hui', el('p', {}, 'Marche rapide, vélo tranquille ou repos.')));
+        else if (!m?.prevues) fin.push(consulter(m?.consulter), carte('Rien de possible aujourd’hui', el('p', {}, 'Marche rapide, vélo tranquille ou repos.')));
         else {
           const elastique = m.etapes.some(e => e.charge?.type === 'elastique');
           fin.push(
@@ -147,7 +149,7 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
     return {
       genre: 'muscu', place, modele: m.modele, version: m.version, prevues: m.prevues, plan: m.plan, series: [], ressentis: {},
       courbatures: args.courbatures, reponses_douleur: douleurs, changements: args.changements, douleurs: [],
-      materiel: { barre: !!s.materiel.barre, roue: !!s.materiel.roue, elastique_tour_de_pied: s.materiel.elastique_tour_de_pied },
+      materiel: { elastiques: s.materiel.elastiques !== false, barre: !!s.materiel.barre, roue: !!s.materiel.roue, elastique_tour_de_pied: s.materiel.elastique_tour_de_pied },
       en_cours: {
         ...suivi, phase: 'echauffement', echauffement: m.echauffement, tests: m.tests, minutes, lendemain: !!c.lendemain, semaine,
         avant: Object.fromEntries(Object.entries(e.exercices).filter(([, x]) => x.derniers).map(([ex, x]) => [ex, x.derniers])),
@@ -219,7 +221,7 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
         depart(cranRepondu, () => ({
           genre: 'rameur', place, modele: retenu.modele, nom: retenu.nom, famille: retenu.famille, premiere: retenu.premiere,
           prevue_s: retenu.duree_s, faite_s: 0, cran: crans,
-          en_cours: { phase: 'rame', segs, appuis: [], horloge: arretee(Date.now()), test: retenu.test, voix, cran_max: max },
+          en_cours: { phase: 'rame', segs, appuis: [], horloge: arretee(Date.now()), test: retenu.test, voix, cran_max: max, dos_a_noter: dosSensible(contenu, etat) },
         })),
       ].filter(Boolean));
     };

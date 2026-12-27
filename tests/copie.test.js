@@ -183,6 +183,15 @@ test('deux envois demandés ensemble partent l’un après l’autre', async () 
   assert.deepEqual(github.requetes.map(q => q.method), ['GET', 'PUT', 'GET', 'PUT']);
 });
 
+test('un envoi coupé net reste à faire', async () => {
+  const { github, base, copie } = monter();
+  await copie.envoyer();
+  let vu;
+  const lent = creerCopie({ base, adresse: ADRESSE, fetch: async (...a) => { vu ??= await base.secret('copie'); return github.fetch(...a); } });
+  await lent.envoyer();
+  assert.equal(vu.en_attente, true);
+});
+
 test('y a-t-il déjà une copie dans le dépôt ?', async () => {
   assert.equal(await monter({ fichiers: autreCopie() }).copie.existe(), true);
   assert.equal(await monter().copie.existe(), false);

@@ -6,6 +6,7 @@ import { choisirFichier, enregistrerFichier } from '../modules/fichiers.js';
 import { versionServie } from '../modules/maj.js';
 import { ecrireJour, jourLocal } from '../moteur/dates.js';
 import { cindyPossible } from '../moteur/etat.js';
+import { testRecent } from '../moteur/progression.js';
 import { formulaireMateriel } from './materiel.js';
 
 const ETATS = {
@@ -25,10 +26,11 @@ export default async function reglages({ racine, aller, signaler, rafraichir }) 
   const aujourdhui = jourLocal(new Date(Date.now()));
 
   /** Un geste qui remplace les données demande une seconde confirmation, sur place. */
-  const confirmer = (texte, action, attributs) => {
+  const TELEPHONE = 'Les données de ce téléphone seront remplacées.';
+  const confirmer = (texte, consequence, action, attributs) => {
     const zone = el('div', { class: 'pile' });
     const depart = () => zone.replaceChildren(bouton(texte, () => zone.replaceChildren(
-      el('p', {}, 'Les données de ce téléphone seront remplacées.'),
+      el('p', {}, consequence),
       bouton('Oui, remplacer', async () => { depart(); await action(); }, { classe: 'principal', 'data-action': 'confirmer' }),
       bouton('Annuler', depart)), attributs));
     depart();
@@ -42,7 +44,7 @@ export default async function reglages({ racine, aller, signaler, rafraichir }) 
 
   const fichierRestaure = el('div', { class: 'pile' });
   const attendreFichier = () => fichierRestaure.replaceChildren(choisirFichier('Restaurer depuis un fichier', async texte => {
-    fichierRestaure.replaceChildren(el('p', {}, 'Les données de ce téléphone seront remplacées.'),
+    fichierRestaure.replaceChildren(el('p', {}, TELEPHONE),
       bouton('Oui, remplacer', async () => {
         try { await base.importer(texte); await rafraichir(); signaler('Données restaurées.'); } catch (e) { signaler(e.message); attendreFichier(); }
       }, { classe: 'principal', 'data-action': 'confirmer' }),
@@ -54,19 +56,24 @@ export default async function reglages({ racine, aller, signaler, rafraichir }) 
   const suite = etat.mode === 'programme' ? (etat.cindyChoisie ? 'cindy' : 'entretien') : etat.mode;
   const cindyOk = etat.mode === 'programme' || cindyPossible(contenu, etat);
 
+  const testAttendu = ['pompes', 'complet'].includes(etat.testMuscuDu);
+  const testPossible = !testRecent(etat, 'pompes_sol', s.jour, contenu.programme.tests.delai_min_jours);
+
   racine.append(
     el('header', { class: 'entete' }, bouton('Retour', () => aller('aujourdhui'), { classe: 'lien' }), el('h1', {}, 'Réglages')),
     carte('Profil', el('p', {}, [profil.sexe, profil.age && `${profil.age} ans`, profil.taille_cm && `${profil.taille_cm} cm`, profil.poids_kg && `${profil.poids_kg} kg`].filter(Boolean).join(', ') || 'Non renseigné.'),
       el('p', { class: 'doux' }, 'Vient du fichier de contenu.')),
     await formulaireMateriel(contenu),
-    carte('Après la semaine 13', choix('Suite', [['entretien', 'Entretien'], ...(cindyOk ? [['cindy', 'Cindy']] : [])], suite, async v => { await evenement('suite', { mode: v }); await rafraichir(); }),
+    carte('Après la semaine 13', choix('Suite', [['entretien', 'Entretien'], ...(cindyOk ? [['cindy', 'Cindy']] : [])], suite, async v => { if (v === suite) return; await evenement('suite', { mode: v }); await rafraichir(); }),
       !cindyOk && el('p', { class: 'doux' }, `Cindy s’ouvre à partir de ${contenu.cindy.condition.pompes_sol} pompes au sol au test.`),
+      !cindyOk && etat.mode === 'entretien' && (testAttendu ? el('p', { class: 'doux' }, 'Le test viendra à la prochaine muscu complète.')
+        : testPossible && bouton('Refaire le test de pompes', async () => { await evenement('test_pompes'); await rafraichir(); }, { 'data-action': 'test-pompes' })),
       etat.mode === 'programme' && el('p', { class: 'doux' }, 'Ce choix s’appliquera à la fin du programme.')),
     carte('Copie', el('p', {}, ETATS[dite.etat] ?? dite.etat, dite.date && ` Dernière copie : ${ecrireJour(jourLocal(new Date(dite.date)))}.`),
       dite.message && el('p', { class: 'doux' }, dite.message),
       bouton('Copier maintenant', async () => direCopie(await copie.envoyer()), { 'data-action': 'copier' }),
-      dite.etat === 'copie_existante' && confirmer('Remplacer la copie du dépôt', async () => direCopie(await copie.envoyer({ remplacer: true }))),
-      confirmer('Restaurer la copie du dépôt', async () => direCopie(await copie.restaurer())),
+      dite.etat === 'copie_existante' && confirmer('Remplacer la copie du dépôt', 'La copie du dépôt sera remplacée par les données de ce téléphone.', async () => direCopie(await copie.envoyer({ remplacer: true })), { 'data-action': 'remplacer-copie' }),
+      confirmer('Restaurer la copie du dépôt', TELEPHONE, async () => direCopie(await copie.restaurer())),
       jeton, bouton('Garder ce jeton', async () => {
         if (!jeton.value.trim()) return;
         await base.garderSecret('jeton', jeton.value.trim());

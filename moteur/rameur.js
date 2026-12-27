@@ -29,8 +29,8 @@ export function apresRameur(e, seance, valide) {
   if (seance.test_m != null) e.tests.push({ jour: seance.jour, type: 'rameur_10min_m', valeur: seance.test_m });
   const testRegle = seance.test_m != null || !!seance.test_refuse;
   if (testRegle) r.testDu = false;
-  // Le test est la deuxième des quatre premières séances : sans mesure ni refus, il reste à faire.
-  if (valide && seance.premiere != null && (seance.modele !== 'test' || testRegle)) r.faites = Math.max(r.faites, seance.premiere + 1);
+  // Sans cran retenu, « Trouver son cran » reste à faire ; sans mesure ni refus, le test aussi.
+  if (valide && seance.premiere != null && (seance.modele !== 'test' || testRegle) && (seance.premiere !== 0 || seance.cran_retenu != null)) r.faites = Math.max(r.faites, seance.premiere + 1);
 }
 
 const arrondir = s => Math.round(s / PAS_S) * PAS_S;
@@ -51,7 +51,7 @@ const numeroDe = semaine => (['programme', 'reprise'].includes(semaine.mode) && 
 const estAbsent = (etat, jour) => etat.rameur.seances.length > 0 && ecartJours(etat.rameur.seances.at(-1).jour, jour) >= FENETRE_JOURS;
 
 /** Gêne au dos aux dernières séances notées. */
-function dosSensible({ programme: { rameur: { dos } } }, etat) {
+export function dosSensible({ programme: { rameur: { dos } } }, etat) {
   const notes = etat.rameur.seances.filter(s => s.dos != null).slice(-dos.seances);
   return notes.length === dos.seances && notes.every(s => s.dos >= dos.gene);
 }
@@ -140,6 +140,7 @@ export function imposerRameur(contenu, etat, { modele, semaine, minutes = null, 
   if (s.avec_test && !etat.tests.some(t => t.type === 'rameur_10min_m')) return { impossible: 'après un test de 10 minutes' };
   if ((s.des_semaine ?? 1) > numeroDe(semaine)) return { impossible: `à partir de la semaine ${s.des_semaine}` };
   const tient = d => minutes == null || d <= minutes * 60;
+  if (etat.rameur.seances.some(x => x.valide && x.jour === jour)) return { impossible: 'déjà un rameur aujourd’hui' };
   const endurance = s.genre === 'endurance';
   const enReprise = semaine.mode === 'reprise', dos = dosSensible(contenu, etat), absent = estAbsent(etat, jour);
   if (!endurance) {

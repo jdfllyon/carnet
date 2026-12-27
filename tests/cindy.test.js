@@ -33,6 +33,7 @@ describe('pompes', () => {
 
 test('tirage à l’élastique, au sac à dos ou à la barre', () => {
   const tirage = materiel => construire(1, etat(), { materiel }).mouvements[0];
+  assert.equal(tirage({ elastiques: false }).ex, 'rowing_un_bras');
   assert.deepEqual([tirage({}).ex, tirage({}).reps], ['rowing_assis', 8]);
   assert.deepEqual([tirage({ barre: true }).ex, tirage({ barre: true }).reps], ['tractions', 5]);
   assert.deepEqual([tirage({ elastique_tour_de_pied: false }).ex, tirage({ elastique_tour_de_pied: false }).nom], ['rowing_un_bras', 'Rowing à un bras']);

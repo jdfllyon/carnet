@@ -31,12 +31,19 @@ export function positionDe(programme, ex, niveau, etape = 1) {
   return Math.max(0, e.findLastIndex(x => x.niveau <= niveau));
 }
 
+/** La position donnée, ou la première en dessous qui se passe d'élastique ; null s'il en faut toujours un. */
+export function sansElastique(programme, ex, position) {
+  for (let p = position; p >= 0; p--) if (chargeDe(programme, ex, p) !== 'elastique') return p;
+  return null;
+}
+
 export function positionMax(programme, ex, materiel = {}) {
   const e = echelle(programme, ex);
   const limites = Object.entries(programme.exercices[ex].niveau_max_sans ?? {})
     .filter(([objet]) => !materiel[objet]).map(([, niveau]) => niveau);
   const plafond = limites.length ? Math.min(...limites) : Infinity;
-  return e.findLastIndex(x => x.niveau <= plafond);
+  const max = e.findLastIndex(x => x.niveau <= plafond);
+  return materiel.elastiques === false ? sansElastique(programme, ex, max) ?? max : max;
 }
 
 /** Ce qui se règle en plus du niveau : 'elastique', 'sac' ou null. */
@@ -54,20 +61,22 @@ export function chargeDe(programme, ex, position) {
 export function exercicesSeance(programme, modele, numero, { materiel = {}, positions = {}, connus = null } = {}) {
   const section = programme.muscu[numero <= DERNIERE_SEMAINE_DEBUT ? 'semaines_1_4' : 'semaines_5_13'];
   const { series } = infosSemaine(programme, numero);
+  const manque = ex => materiel.elastiques === false && sansElastique(programme, ex, positions[ex] ?? 0) === null;
   return section[modele]
     .filter(({ semaines: [de, a] = [1, Infinity] }) => numero >= de && numero <= a)
     .map(ligne => {
       let e = ligne;
       const alt = ligne.alternative;
-      if (alt && materiel[alt.materiel] && (!connus || connus.includes(alt.ex)) && (!alt.des_niveau || niveauDe(programme, ligne.ex, positions[ligne.ex] ?? 0) >= alt.des_niveau)) {
+      if (alt && materiel[alt.materiel] && !manque(alt.ex) && (!connus || connus.includes(alt.ex)) && (!alt.des_niveau || niveauDe(programme, ligne.ex, positions[ligne.ex] ?? 0) >= alt.des_niveau)) {
         const { materiel: _, des_niveau: __, ...remplace } = alt;
         e = { repos_s: ligne.repos_s, ...remplace };
       }
       const remplacant = programme.exercices[e.ex].remplacant;
-      if (remplacant && materiel.elastique_tour_de_pied === false) {
+      if (remplacant && (materiel.elastique_tour_de_pied === false || manque(e.ex))) {
         const modeleDe = MODELES.map(m => section[m].find(x => x.ex === remplacant)).find(Boolean);
         e = { ...modeleDe, series: e.series };
       }
+      if (manque(e.ex)) return null;
       const niveau = niveauDe(programme, e.ex, positions[e.ex] ?? 0);
       const parCote = ['bras', 'jambe', 'cote'].includes(e.par) && niveau >= (e.par_des_niveau ?? 1);
       return {
@@ -82,5 +91,5 @@ export function exercicesSeance(programme, modele, numero, { materiel = {}, posi
         repos_s: e.repos_s,
       };
     })
-    .filter(e => !connus || connus.includes(e.ex));
+    .filter(e => e && (!connus || connus.includes(e.ex)));
 }
