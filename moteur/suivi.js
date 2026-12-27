@@ -90,7 +90,8 @@ export function clore(seance, maintenant) {
   }
   const temps = c.horloge ? ecoule(c.horloge, maintenant) : 0;
   if (s.genre === 'rameur') {
-    s.faite_s = Math.round(situer(c.segs, c.appuis, temps).rame_s);
+    s.faite_s = c.skiff?.faite_s ?? Math.round(situer(c.segs, c.appuis, temps).rame_s);
+    if (c.skiff?.sid) s.skiff = c.skiff.sid;
     const { sans_test, ...saisie } = c.saisie ?? {};
     for (const [cle, v] of Object.entries(saisie)) if (v != null) s[cle] = v;
     if (sans_test === 'refuse' && s.test_m == null) s.test_refuse = true;

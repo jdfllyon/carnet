@@ -32,10 +32,10 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
     const x = s.enCours;
     return el('section', { class: 'carte forte' }, el('h2', { class: 'etiquette' }, 'Séance en cours'),
       el('p', { class: 'titre' }, nomSeance(s.contenu, x)),
-      el('p', {}, `Commencée ${x.jour === s.jour ? 'aujourd’hui' : ecrireJour(x.jour)} à ${x.heure.slice(0, 5)}. Tout est enregistré.`),
+      el('p', {}, `Commencée ${x.jour === s.jour ? 'aujourd’hui' : ecrireJour(x.jour)} à ${x.heure.slice(0, 5)}. ${x.en_cours.phase === 'skiff' ? 'Skiff la conduit.' : 'Tout est enregistré.'}`),
       el('div', { class: 'rangee' },
         bouton('Reprendre', () => aller('seance'), { classe: 'principal', 'data-action': 'reprendre' }),
-        bouton('Terminer ici', async () => {
+        x.en_cours.phase !== 'skiff' && bouton('Terminer ici', async () => {
           const finie = await terminer(x, x.en_cours.vu);
           if (finie) copier(signaler);
           rafraichir();

@@ -3,13 +3,16 @@
 import { bouton, carte, chaque, choix, compteur, el } from '../modules/elements.js';
 import { debloquer, dire, programmer, taire } from '../modules/alarme.js';
 import { changements, passerPause, situer } from '../moteur/deroule.js';
+import { crans, lireRetour, recevoir } from '../moteur/skiff.js';
+import { surAndroid, ouvrirSkiff } from '../modules/skiff.js';
+import * as base from '../modules/base.js';
 import { arreter, ecoule, ecrireDuree, instant, repartir } from '../moteur/horloge.js';
 import { estRapide, profil, teinte, texteCadence, texteCran, texteDuree, texteEffort } from './commun.js';
 import { boutonDouleur, ouvrirDouleur } from './douleur.js';
 
 const SIGNE_DE_VIE_MS = 5000;
 
-export default function conduireRameur({ racine, s, session, finir, signaler }) {
+export default function conduireRameur({ racine, s, session, finir, aller, signaler }) {
   const { contenu } = s;
   let battre = null, vie = null, rangMontre = null;
   const c = () => session.seance.en_cours;
@@ -32,6 +35,7 @@ export default function conduireRameur({ racine, s, session, finir, signaler }) 
     battre?.(); vie?.();
     battre = vie = null;
     if (c().phase === 'fin') { taire(); return fiche(); }
+    if (c().phase === 'skiff') { taire(); return attendre(); }
     const p = ou();
     if (p.fini) return void session.changer(x => { x.en_cours.phase = 'fin'; x.en_cours.horloge = arreter(x.en_cours.horloge, Date.now()); });
     rangMontre = p.rang;
@@ -104,13 +108,48 @@ export default function conduireRameur({ racine, s, session, finir, signaler }) 
 
   const terminerIci = () => session.changer(x => { x.en_cours.phase = 'fin'; x.en_cours.horloge = arreter(x.en_cours.horloge, Date.now()); });
 
+  // ——— Skiff conduit la séance : le résultat revient par un lien, ou à la main ———
+  function attendre() {
+    let minutes = Math.round(session.seance.prevue_s / 60);
+    const noter = r => session.changer(x => { recevoir(x, r); });
+    const coller = texte => {
+      const r = lireRetour(texte, Date.now());
+      if (!r) return signaler('Ce texte n’est pas un résultat de Skiff.');
+      if (r.id !== session.seance.id) return aller(`skiff/${texte.match(/#\/skiff\/([\w-]+)/)?.[1] ?? texte.trim()}`);
+      noter(r);
+    };
+    const manuel = carte('Noter à la main', compteur('Minutes ramées', minutes, v => { minutes = v; }, { min: 1, max: 180, classe: 'petit' }),
+      bouton('J’ai fini', () => noter({ s: minutes * 60 }), { 'data-action': 'skiff-manuel' }));
+    racine.replaceChildren(el('div', { class: 'seance' },
+      el('h1', {}, session.seance.nom),
+      carte('Skiff conduit la séance', el('p', {}, 'À la fin, appuie dans Skiff sur « Envoyer dans Carnet » : le résultat arrive ici.'),
+        surAndroid() && bouton('Ouvrir Skiff', () => ouvrirSkiff(session.seance), { classe: 'principal', 'data-action': 'skiff-ouvrir' })),
+      carte('Rien n’est arrivé ?', el('label', { class: 'champ' }, el('span', {}, 'Coller le résultat'),
+        el('input', { type: 'text', name: 'resultat', autocomplete: 'off', onchange: ev => { if (ev.target.value.trim()) coller(ev.target.value); } }))),
+      manuel,
+      el('div', { class: 'bas' },
+        bouton('Continuer sans Skiff', () => session.changer(x => { x.en_cours.phase = 'rame'; }), { classe: 'large', 'data-action': 'sans-skiff' }),
+        el('div', { class: 'rangee egale' },
+          bouton('Abandonner', () => finir('aujourdhui').catch(e => signaler(`Pas enregistré : ${e.message}`)), { 'data-action': 'abandonner' }),
+          boutonDouleur(() => ouvrirDouleur(contenu, { terminer: () => manuel.scrollIntoView() }))))));
+  }
+
+  /** Le résultat a pu arriver dans un autre onglet pendant que celui-ci attendait. */
+  const revenir = async () => {
+    if (document.hidden || c()?.phase !== 'skiff') return;
+    const x = await base.lire('seances', session.seance.id);
+    if (!x || x.en_cours?.phase !== 'skiff') aller('seance');
+  };
+  document.addEventListener('visibilitychange', revenir);
+
   // ——— Fin : ce que la console affiche encore ———
   function fiche() {
     const x = session.seance, { test, segs, appuis } = c();
-    const p = ou(), saisie = c().saisie ?? {};
-    const testFini = test && segs.findIndex(y => y.type === 'test') < p.rang + (p.fini ? 1 : 0);
+    const recu = c().skiff, saisie = c().saisie ?? {};
+    const p = recu ? { rame_s: recu.faite_s, fini: recu.faite_s >= x.prevue_s - 1 } : ou();
+    const testFini = test && (recu ? p.fini || saisie.test_m != null : segs.findIndex(y => y.type === 'test') < p.rang + (p.fini ? 1 : 0));
     const premierCran = x.premiere === 0;
-    const vus = segs.slice(0, p.rang + 1).map(y => y.cran?.absolu).filter(Boolean);
+    const vus = recu ? crans(segs, recu.faite_s) : segs.slice(0, p.rang + 1).map(y => y.cran?.absolu).filter(Boolean);
     const garder = (cle, v, montrer = true) => session.changer(y => { y.en_cours.saisie = { ...y.en_cours.saisie, [cle]: v }; }, { montrer });
     const nombre = (cle, texte, unite, max, ici = () => {}) => el('label', { class: 'champ' }, el('span', {}, texte),
       el('input', { type: 'number', inputmode: 'numeric', min: 0, max, name: cle, value: saisie[cle], oninput: ev => {
@@ -133,7 +172,7 @@ export default function conduireRameur({ racine, s, session, finir, signaler }) 
         saisie.cran_retenu && compteur('Ajuster le cran', saisie.cran_retenu, v => garder('cran_retenu', v), { min: 1, max: c().cran_max, classe: 'petit' })),
       testFini && carte('Test', nombre('test_m', 'Distance des 10 minutes', 'm', 5000, () => { valider.disabled = manque(); }),
         choix('Test sans mesure', [['plus_tard', 'Pas de mesure : le refaire plus tard'], ['refuse', 'Pas de mesure : ne plus le demander']], saisie.sans_test, v => garder('sans_test', v), 'liste')),
-      carte('Sur la console, si tu veux', nombre('distance_m', 'Distance', 'm', 60000), nombre('watts', 'Watts moyens', 'W', 1000), nombre('cadence', 'Cadence moyenne', 'coups/min', 60)),
+      carte(recu?.sid ? 'Mesuré par Skiff' : 'Sur la console, si tu veux', nombre('distance_m', 'Distance', 'm', 60000), nombre('watts', 'Watts moyens', 'W', 1000), nombre('cadence', 'Cadence moyenne', 'coups/min', 60)),
       carte('Ressenti, sur 10', c().dos_a_noter && el('p', {}, 'Note ton dos : la prochaine séance en dépend.'), ...notes('effort', 'Effort', 1).flat(), ...notes('dos', 'Gêne au dos', 0).flat()),
       carte('Cette séance', choix('Avis', [['refaire', 'À refaire'], ['eviter', 'À éviter']], saisie.avis, v => garder('avis', saisie.avis === v ? null : v))),
       el('div', { class: 'bas' }, valider)));
@@ -145,5 +184,5 @@ export default function conduireRameur({ racine, s, session, finir, signaler }) 
     } catch (e) { signaler(`Pas enregistré : ${e.message}`); }
   }
 
-  return { afficher, nettoyer: () => { battre?.(); vie?.(); } };
+  return { afficher, nettoyer: () => { battre?.(); vie?.(); document.removeEventListener('visibilitychange', revenir); } };
 }

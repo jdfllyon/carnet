@@ -28,6 +28,7 @@ const ECRANS = {   // plein : sans les onglets, pendant une séance
   exercices: { charger: () => import('./ecrans/exercices.js'), sous: 'seances' },
   bibliotheque: { charger: () => import('./ecrans/bibliotheque.js'), sous: 'seances' },
   libre: { charger: () => import('./ecrans/libre.js'), sous: 'seances' },
+  skiff: { charger: () => import('./ecrans/skiff.js'), sous: 'aujourdhui' },
   seance: { charger: () => import('./ecrans/seance.js'), plein: true },
 };
 const SAISONS = ['hiver', 'hiver', 'printemps', 'printemps', 'printemps', 'ete', 'ete', 'ete', 'automne', 'automne', 'automne', 'hiver'];

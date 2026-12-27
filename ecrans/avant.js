@@ -4,6 +4,7 @@ import { bouton, carte, choix, el } from '../modules/elements.js';
 import * as base from '../modules/base.js';
 import { arretAExpliquer, aujourdhui, evenement, minutesDe, nouvelleSeance, proposition, situation } from '../modules/carnet.js';
 import { debloquer } from '../modules/alarme.js';
+import { ouvrirSkiff, surAndroid } from '../modules/skiff.js';
 import { construireCindy } from '../moteur/cindy.js';
 import { arretee } from '../moteur/horloge.js';
 import { construireMuscu } from '../moteur/muscu.js';
@@ -37,17 +38,18 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
   const entete = () => el('header', { class: 'entete' },
     bouton('Retour', () => aller('aujourdhui'), { classe: 'lien' }), el('h1', {}, nomChoix(c)), el('p', { class: 'doux' }, majuscule(nomSemaine(semaine))));
   let parti = false;
-  const partir = async f => {
+  const partir = async (f, ensuite) => {
     if (parti) return;
     if (aujourdhui() !== jour) return rafraichir();   // écran resté ouvert depuis la veille : les réponses ne valent plus
     parti = true;
     debloquer();
     try {
-      await nouvelleSeance(f());
+      const seance = await nouvelleSeance(f());
+      ensuite?.(seance);
       aller('seance');
     } catch (e) { parti = false; signaler(`Pas enregistré : ${e.message}`); }
   };
-  const depart = (possible, f) => bouton('Commencer', () => partir(f), { classe: 'principal large', disabled: !possible, 'data-action': 'partir' });
+  const depart = (possible, f, texte = 'Commencer', classe = 'principal large') => bouton(texte, () => partir(f), { classe, disabled: !possible, 'data-action': 'partir' });
 
   // ——— Questions communes à la muscu et à Cindy ———
   const q = questionsAvant(contenu, etat, semaine, jour);
@@ -191,6 +193,12 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
     let retenu = c, avecPause = true, voix = !!await base.reglage('voix'), crans = etat.rameur.cran;
     const cranOffert = proposerCran(contenu, etat, semaine);
     let cranRepondu = cranOffert == null;
+    // Skiff règle le cran et mesure tout ; sur le PC, elle n'existe pas.
+    const departs = f => (!surAndroid() ? [depart(cranRepondu, f)] : [
+      bouton('Ramer avec Skiff', () => partir(() => { const x = f(); return { ...x, en_cours: { ...x.en_cours, phase: 'skiff' } }; }, ouvrirSkiff),
+        { classe: 'principal large', disabled: !cranRepondu, 'data-action': 'skiff' }),
+      depart(cranRepondu, f, 'Commencer sans Skiff', 'large'),
+    ]);
     const dessiner = () => {
       if (retenu.avertir_intense) {
         racine.replaceChildren(entete(), avertissement(() => {
@@ -218,7 +226,7 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
         carte('Réglages', crans != null && cranRepondu && el('p', {}, `Sur la console : ${texteCran(segs.find(x => x.cran)?.cran, crans, max)} pour commencer.`),
           tous.some(x => x.refusable) && choix('Pause debout', [[true, 'Pause debout de 2 min'], [false, 'Sans pause']], avecPause, v => { avecPause = v; dessiner(); }),
           choix('Voix', [[false, 'Bips seuls'], [true, 'Bips et voix']], voix, async v => { voix = v; dessiner(); await base.regler('voix', v); })),
-        depart(cranRepondu, () => ({
+        ...departs(() => ({
           genre: 'rameur', place, modele: retenu.modele, nom: retenu.nom, famille: retenu.famille, premiere: retenu.premiere,
           prevue_s: retenu.duree_s, faite_s: 0, cran: crans,
           en_cours: { phase: 'rame', segs, appuis: [], horloge: arretee(Date.now()), test: retenu.test, voix, cran_max: max, dos_a_noter: dosSensible(contenu, etat) },
