@@ -10,6 +10,13 @@ import { taire } from './modules/alarme.js';
 const ECRANS = {   // plein : sans les onglets, pendant une séance
   aujourdhui: { charger: () => import('./ecrans/aujourdhui.js'), onglet: 'Aujourd’hui' },
   seances: { charger: () => import('./ecrans/seances.js'), onglet: 'Séances' },
+  repas: { charger: () => import('./ecrans/repas.js'), onglet: 'Repas' },
+  recette: { charger: () => import('./ecrans/recette.js'), sous: 'repas' },
+  recettes: { charger: () => import('./ecrans/recettes.js'), sous: 'repas' },
+  annee: { charger: () => import('./ecrans/annee.js'), sous: 'repas' },
+  stock: { charger: () => import('./ecrans/stock.js'), sous: 'repas' },
+  courses: { charger: () => import('./ecrans/courses.js'), sous: 'repas' },
+  placard: { charger: () => import('./ecrans/placard.js'), sous: 'repas' },
   demain: { charger: () => import('./ecrans/demain.js'), sous: 'aujourdhui' },
   avant: { charger: () => import('./ecrans/avant.js'), plein: true },
   premier: { charger: () => import('./ecrans/premier.js'), plein: true },

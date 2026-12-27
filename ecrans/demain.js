@@ -4,6 +4,9 @@ import { aujourdhui, copier, proposition, situation } from '../modules/carnet.js
 import { ajouterJours, ecrireJour } from '../moteur/dates.js';
 import { apercu, majuscule, nomChoix } from './commun.js';
 import { listeAutres, TEMPS } from './changer.js';
+import { detailQuantites, feuilleChanger, NOMS_MOMENTS, nomRepas, resume, texteValeurs } from './repas-commun.js';
+import { preparation } from './menu.js';
+import { majJournee, menuDe, remplacerDans, situationRepas, sortirParts } from '../modules/table.js';
 
 export default async function demain({ racine, aller, signaler, suite: [demande] }) {
   const s = await situation(ajouterJours(aujourdhui(), 1));
@@ -12,6 +15,8 @@ export default async function demain({ racine, aller, signaler, suite: [demande]
   // Le temps de la dernière journée du même genre sert de point de départ.
   const habitude = t => (s.journee?.type === t ? s.journee : journees.findLast(j => j.type === t))?.minutes;
   let minutes = habitude(type), place = s.journee?.type === type ? s.journee.place ?? null : null;
+  const r = await situationRepas();
+  let menu = null, pourType = null, erreur = null;
 
   const dessiner = () => {
     const p = minutes === undefined ? null : proposition(s, minutes, place);
@@ -20,12 +25,34 @@ export default async function demain({ racine, aller, signaler, suite: [demande]
       choix('Journée', [['travail', 'Je travaille'], ['libre', 'Je suis libre']], type, t => { type = t; minutes = habitude(t); place = null; dessiner(); }, 'large'),
       carte('Temps pour bouger, en minutes', choix('Temps pour bouger', TEMPS, minutes, m => { minutes = m; place = null; dessiner(); })),
       p && carteSeance(p),
+      r && carteMenu(),
       bouton('C’est bon', async () => {
-        await base.ecrire('journees', { ...s.journee, id: s.jour, jour: s.jour, type, minutes, place });
+        await majJournee(s.jour, { type, minutes, place, ...(menu && { menu }) });
+        if (menu?.a_sortir.length) await sortirParts(aujourdhui(), menu.a_sortir.map(x => x.portion));
         copier(signaler);
         aller('aujourdhui');
-      }, { classe: 'principal large', disabled: !p, 'data-action': 'valider' }));
+      }, { classe: 'principal large', disabled: !p || (r && !menu && !erreur), 'data-action': 'valider' }));
   };
+
+  async function calculer() {
+    const t = type;
+    try { const m = await menuDe(r, s.jour, t); if (t !== type) return; menu = m; erreur = null; } catch (e) { if (t !== type) return; menu = null; erreur = e.message; }
+    pourType = t;
+    dessiner();
+  }
+
+  function carteMenu() {
+    if (pourType !== type) { menu = null; erreur = null; calculer(); return carte('Repas', el('p', { class: 'doux' }, 'Calcul des repas…')); }
+    if (erreur) return carte('Repas', el('p', {}, `${erreur}. Vérifie les réglages des repas.`));
+    const c = r.contenu;
+    return el('section', { class: 'carte repas' },
+      el('div', { class: 'tete-carte' }, el('h2', { class: 'etiquette' }, 'Repas'), el('span', { class: 'doux' }, texteValeurs(menu.total, r.reglages))),
+      el('ul', { class: 'menu' }, menu.repas.map(x => el('li', { 'data-moment': x.moment },
+        el('div', { class: 'ligne-repas' }, el('span', {}, el('small', {}, NOMS_MOMENTS[x.moment]), el('strong', {}, nomRepas(c, x)), el('small', {}, resume(c, x))),
+          bouton('Changer', () => feuilleChanger(r, menu, x.moment, p2 => { menu = remplacerDans(r, menu, p2); dessiner(); }), { classe: 'lien petit', 'data-changer': x.moment })),
+        el('details', {}, el('summary', {}, 'Quantités'), detailQuantites(c, x))))),
+      preparation(c, menu));
+  }
 
   function carteSeance(p) {
     if (p.ferme) return carte('Séance', el('p', {}, 'Les séances sont fermées pour le moment.'));

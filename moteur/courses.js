@@ -1,7 +1,7 @@
 // La liste de courses d'une semaine type : ce qu'elle fait cuisiner, plus l'accompagnement des parts déjà cuites.
 // Elle se calcule sur la semaine entière, jamais sur des jours fixés.
 
-import { besoins as calculerBesoins, quantites, regler, sportMoyen, trouver } from './energie.js';
+import { additionner, besoins as calculerBesoins, quantites, regler, sportMoyen, trouver } from './energie.js';
 import { A_CONGELER, peutCongeler } from './stock.js';
 
 export const BLOCS = [
@@ -35,9 +35,13 @@ function journees(contenu, semaine, liste, besoin) {
       { moment: 'petit_dejeuner', recette: p[i % p.length] }, { moment: 'collation', recette: c[i % c.length] },
       ...paire.map((x, k) => ({ moment: k ? 'diner' : 'dejeuner', recette: x.recette.id, mois: x.mois, portion: x.portion })),
     ];
-    return regler(contenu, repas, besoin, semaine.mois).repas;
+    const r = regler(contenu, repas, besoin, semaine.mois);
+    return [r];
   });
 }
+
+/** Les journées types d'une semaine (ses plats, réglés sur la cible) : {repas, total}. Elles servent à l'année. */
+export const journeesTypes = (contenu, semaine, besoin, stock = []) => journees(contenu, semaine, assiettes(contenu, semaine, stock), besoin);
 
 /** Ce qu'on achète pour un besoin : des paquets entiers, des pièces entières, ou 50 g près. */
 function achat(aliment, g) {
@@ -67,7 +71,7 @@ export function listeCourses(contenu, semaine, stock = [], placard = [], { besoi
   const auService = recette => recette.ingredients.filter(i => i.au_service).map(i => i.aliment);
 
   const liste = assiettes(contenu, semaine, stock);
-  for (const x of journees(contenu, semaine, liste, besoin)) {
+  for (const x of journees(contenu, semaine, liste, besoin).flatMap(j => j.repas)) {
     const recette = trouver(contenu, x.recette);
     const lignes = quantites(recette, { crans: x.crans ?? 0, mois: x.mois, sans: x.sans, ajouts: x.ajouts });
     // une part déjà cuite ne demande plus que son accompagnement

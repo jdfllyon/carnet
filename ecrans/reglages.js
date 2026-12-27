@@ -8,6 +8,7 @@ import { ecrireJour, jourLocal } from '../moteur/dates.js';
 import { cindyPossible } from '../moteur/etat.js';
 import { testRecent } from '../moteur/progression.js';
 import { formulaireMateriel } from './materiel.js';
+import { formulaireRepas } from './reglages-repas.js';
 
 const ETATS = {
   jamais: 'Jamais copiée.', ok: 'À jour.', hors_ligne: 'Elle attend le réseau.', jeton_refuse: 'Jeton refusé : à renouveler.',
@@ -64,6 +65,7 @@ export default async function reglages({ racine, aller, signaler, rafraichir }) 
     carte('Profil', el('p', {}, [profil.sexe, profil.age && `${profil.age} ans`, profil.taille_cm && `${profil.taille_cm} cm`, profil.poids_kg && `${profil.poids_kg} kg`].filter(Boolean).join(', ') || 'Non renseigné.'),
       el('p', { class: 'doux' }, 'Vient du fichier de contenu.')),
     await formulaireMateriel(contenu),
+    await formulaireRepas(contenu, rafraichir),
     carte('Après la semaine 13', choix('Suite', [['entretien', 'Entretien'], ...(cindyOk ? [['cindy', 'Cindy']] : [])], suite, async v => { if (v === suite) return; await evenement('suite', { mode: v }); await rafraichir(); }),
       !cindyOk && el('p', { class: 'doux' }, `Cindy s’ouvre à partir de ${contenu.cindy.condition.pompes_sol} pompes au sol au test.`),
       !cindyOk && etat.mode === 'entretien' && (testAttendu ? el('p', { class: 'doux' }, 'Le test viendra à la prochaine muscu complète.')

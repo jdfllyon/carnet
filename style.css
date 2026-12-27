@@ -208,3 +208,36 @@ input[type=text], input[type=password] { font: inherit; width: 100%; min-height:
 .places li > .autre { border: 0; background: none; padding-inline: 0; }
 .places a { color: inherit; flex: 1; min-height: 32px; }
 .places .autre small { white-space: nowrap; }
+
+/* Repas */
+.menu, .quantites, .courses, .liens { display: grid; gap: 0; }
+.menu li { border-top: 1px solid var(--trait); padding: 6px 0; }
+.menu li:first-child { border-top: 0; }
+.ligne-repas { display: flex; gap: 12px; align-items: flex-start; width: 100%; font: inherit; text-align: left; color: var(--encre); background: none; border: 0; padding: 4px 0; min-height: 48px; }
+button.ligne-repas { cursor: pointer; }
+.ligne-repas > span:not(.marque) { display: grid; flex: 1; }
+.menu li:has(> button.ligne-repas) { display: flex; align-items: flex-start; gap: 4px; }
+.menu li > button.ligne-repas { flex: 1; min-width: 0; }
+.marque { font-weight: 700; color: var(--vert); min-width: 1.1em; }
+.note strong { color: var(--doux); }
+.menu details summary, .semaine summary { cursor: pointer; }
+.menu details summary { color: var(--doux); font-size: .88rem; min-height: 32px; display: flex; align-items: center; }
+.quantites li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.liens li { padding: 8px 0; border-top: 1px solid var(--trait); }
+.liens li:first-child { border-top: 0; }
+a { color: var(--vert); }
+.preparer { display: grid; gap: 6px; }
+.etapes { padding-left: 1.3em; display: grid; gap: 8px; }
+.defile { overflow-x: auto; }
+.valeurs { border-collapse: collapse; width: 100%; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.valeurs th, .valeurs td { text-align: right; padding: 4px; border-top: 1px solid var(--trait); }
+.valeurs th:first-child { text-align: left; font-weight: 400; }
+.courses label { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; min-height: 52px; border-top: 1px solid var(--trait); }
+.courses li:first-child label { border-top: 0; }
+.courses input { width: 24px; height: 24px; grid-row: span 2; accent-color: var(--vert); }
+.courses input:checked + span { text-decoration: line-through; color: var(--doux); }
+.faites li.colonne { display: grid; justify-content: stretch; gap: 4px; }
+.faites li.colonne::before { content: none; }
+.jours li { display: block; }
+.jours li::before { content: none; }
+textarea { font: inherit; width: 100%; padding: 8px; color: var(--encre); background: var(--papier); border: 1.5px solid var(--trait); border-radius: 12px; }

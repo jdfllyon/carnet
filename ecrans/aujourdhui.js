@@ -5,6 +5,8 @@ import { ajouterJours, ecrireJour } from '../moteur/dates.js';
 import { dansLOrdre, seancesOuvertes } from '../moteur/etat.js';
 import { apercu, majuscule, nomChoix, nomSeance, nomSemaine } from './commun.js';
 import { choisirAutre } from './changer.js';
+import { carteRepas, preparation } from './menu.js';
+import { majJournee, remplacerDans, situationRepas } from '../modules/table.js';
 
 // Le caractère « roue dentée » dépend des polices du téléphone : on la dessine.
 function roue() {
@@ -19,6 +21,11 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
     roue())));
   racine.append(s.enCours ? carteEnCours() : arretAExpliquer(s.etat) ? carteArret() : !seancesOuvertes(s.etat, s.jour) ? carteFermee() : carteSeance());
   if (s.faites.length) racine.append(carte('Fait aujourd’hui', el('ul', { class: 'faites' }, s.faites.map(x => el('li', {}, nomSeance(s.contenu, x))))));
+  const r = await situationRepas();
+  if (r) racine.append(await carteRepas(r, {
+    apres: rafraichir, copie: () => copier(signaler),
+    changer: async (menu, proposition) => { await majJournee(menu.jour, { menu: remplacerDans(r, menu, proposition) }); rafraichir(); },
+  }));
   racine.append(await carteDemain());
 
   function carteEnCours() {
@@ -63,7 +70,7 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
     const dejaFait = s.faites.some(x => x.genre !== 'libre');
     const changer = bouton('Changer', () => choisirAutre(s, {
       minutes,
-      choisir: async champs => { await base.ecrire('journees', { ...s.journee, id: s.jour, jour: s.jour, ...champs }); rafraichir(); },
+      choisir: async champs => { await majJournee(s.jour, champs); rafraichir(); },
     }), { classe: 'lien', 'data-action': 'changer' });
     const tete = el('div', { class: 'tete-carte' }, el('h2', { class: 'etiquette' }, dejaFait ? 'Pour enchaîner' : 'Séance'),
       p.semaine && el('span', { class: 'doux' }, `${nomSemaine(p.semaine)}, ${p.faites} / ${p.total}`));
@@ -82,13 +89,16 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
 
   async function carteDemain() {
     const jour = ajouterJours(s.jour, 1), prevue = await base.lire('journees', jour);
-    if (!prevue) {
+    if (!prevue?.type) {
       return carte('Demain', el('div', { class: 'rangee egale' },
         bouton('Je travaille', () => aller('demain/travail'), { 'data-action': 'travail' }), bouton('Je suis libre', () => aller('demain/libre'), { 'data-action': 'libre' })));
     }
     const d = await situation(jour), p = proposition(d);
-    return carte('Demain', el('p', { class: 'titre petit' }, p.ferme ? 'Séances fermées' : nomChoix(p.choix)),
+    const c = carte('Demain', el('p', { class: 'titre petit' }, p.ferme ? 'Séances fermées' : nomChoix(p.choix)),
       el('div', { class: 'rangee' }, el('span', { class: 'doux' }, prevue.type === 'travail' ? 'journée travaillée' : 'journée libre'),
-        bouton('Changer', () => aller(`demain/${prevue.type}`), { classe: 'lien' })));
+        bouton('Changer', () => aller(`demain/${prevue.type}`), { classe: 'lien' })),
+      r && prevue.menu && preparation(r.contenu, prevue.menu));
+    c.dataset.demain = '';
+    return c;
   }
 }
