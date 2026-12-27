@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { stat } from 'node:fs/promises';
+import { rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +40,7 @@ test('le pilote conduit un téléphone simulé', { skip: !chromePresent() && 'Ch
     const image = join(tmpdir(), `carnet-capture-${process.pid}.png`);
     await nav.capturer(image);
     assert.ok((await stat(image)).size > 500);
+    await rm(image);
     await nav.horsLigne(true);
     assert.equal(await nav.evaluer(() => navigator.onLine), false);
     await nav.horsLigne(false);
