@@ -200,3 +200,33 @@ test('base locale dans Chrome', { skip: !chromePresent() && 'Chrome absent' }, a
     assert.deepEqual(await nav.evaluer(() => base.tout('seances')), avant);
   });
 });
+
+test('copie et contenu sur la vraie base, avec un faux GitHub', { skip: !chromePresent() && 'Chrome absent' }, async t => {
+  const nav = await lancer({ racine });
+  t.after(() => nav.fermer());
+  await nav.ouvrir('tests/navigateur/vide.html');
+  await nav.evaluer(charger);
+  await nav.evaluer(remplir);
+  const r = await nav.evaluer(async () => {
+    const { creerCopie } = await import('/modules/copie.js');
+    const contenu = await import('/modules/contenu.js');
+    const faux = await import('/tests/exemples/github.js');
+    const paquet = { format: 1, version: 'v1', profil: {}, programme: {}, rameur: {}, cindy: {}, securite: {}, dessins: {} };
+    const github = faux.fauxGitHub({ 'contenu/contenu.json': JSON.stringify(paquet) });
+    const copie = creerCopie({ fetch: github.fetch, base, adresse: faux.ADRESSE });
+    const recu = await contenu.recupererContenu({ fetch: github.fetch, base, adresse: faux.ADRESSE });
+    const envoi = await copie.envoyer();
+    const fichier = github.fichiers['sauvegardes/carnet.json'];
+    await base.supprimer('seances', 's1');
+    const retour = await copie.restaurer();
+    return {
+      recu: recu.etat, version: (await contenu.contenuActuel()).version, envoi: envoi.etat, retour: retour.etat,
+      fuite: fichier.includes('JETON-ULTRA-SECRET'), seances: (await base.tout('seances')).map(s => s.id),
+      date: (await copie.etat()).date === envoi.date,
+      local: (await contenu.recupererContenu()).etat,
+    };
+  });
+  assert.deepEqual(r, {
+    recu: 'ok', version: 'v1', envoi: 'ok', retour: 'ok', fuite: false, seances: ['s1', 's2'], date: true, local: 'sans_depot',
+  });
+});
