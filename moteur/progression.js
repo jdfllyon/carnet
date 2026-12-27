@@ -54,7 +54,7 @@ export function finaliserPassages(e, courbatures, contenu) {
 }
 
 /** Réponses données au début d'une muscu : courbatures, douleurs, changements d'étape. */
-function appliquerReponses(contenu, e, { jour, courbatures, reponses_douleur = {}, changements = [] }) {
+export function appliquerReponses(contenu, e, { jour, courbatures, reponses_douleur = {}, changements = [] }) {
   finaliserPassages(e, courbatures, contenu);
   for (const [ex, reponse] of Object.entries(reponses_douleur)) {
     const x = exercice(e, ex);
@@ -101,7 +101,8 @@ export function apresMuscu(contenu, e, seance, semaine) {
   }
 
   const faites = seance.series.filter(s => s.fait != null);
-  if (!faites.length && !tests.length) return;
+  // Une douleur dès la première série compte, même si rien d'autre n'est fait.
+  if (!faites.length && !tests.length) return noterDouleurs(e, seance);
   e.derniereMuscu = seance.jour;
   if (faites.length) e.groupes = [...new Set(faites.map(s => contenu.programme.exercices[s.ex].groupe))];
   const compteProgression = semaine && semaine.mode !== 'reprise' && !enDebut(semaine);
@@ -116,14 +117,21 @@ export function apresMuscu(contenu, e, seance, semaine) {
     x.mur = false;
     x.attente = compteProgression && !plan.reduite ? evaluer(series, plan.series, seance.ressentis?.[ex]) : null;
   }
-  for (const ex of seance.douleurs ?? []) {
+  noterDouleurs(e, seance);
+}
+
+export function noterDouleurs(e, { jour, douleurs = [] }) {
+  for (const ex of douleurs) {
     const x = exercice(e, ex);
     x.douleurs += 1;
     x.attente = null;
     if (x.douleurs > 1) x.bloque = true;      // elle revient : on arrête l'exercice
-    else x.douleur = seance.jour;
+    else x.douleur = jour;
   }
 }
+
+/** Exercice bloqué, ou retiré quelques jours après une douleur. */
+export const arrete = (x, jour) => !!x && (x.bloque || (!!x.retire && ecartJours(jour, x.retire) > 0));
 
 /** Ce qu'il faut demander avant une muscu ou Cindy. */
 export function questionsAvant(contenu, etat, semaine, jour) {

@@ -3,7 +3,7 @@
 
 import { ecartJours } from './dates.js';
 import { autreModele, DERNIERE_SEMAINE_DEBUT, infosSemaine, niveauDe, positionDe } from './programme.js';
-import { apresMuscu, exercice, finaliserPassages, testsDus } from './progression.js';
+import { apresMuscu, appliquerReponses, exercice, finaliserPassages, noterDouleurs, testsDus } from './progression.js';
 import { apresRameur } from './rameur.js';
 
 export function etatInitial() {
@@ -175,7 +175,9 @@ function noter(contenu, e, seance) {
     } else if (seance.genre === 'rameur') {
       apresRameur(e, seance, valide);
     } else {
-      finaliserPassages(e, seance.courbatures, contenu);
+      appliquerReponses(contenu, e, seance);
+      if (e.exercices.pompes) e.exercices.pompes.mur = false;
+      noterDouleurs(e, seance);
       e.derniereMuscu = seance.jour;
       e.groupes = ['pectoraux', 'dos', 'jambes'];
       e.cindy.push({ jour: seance.jour, tours: seance.tours, minutes: seance.prevue_s / 60 });

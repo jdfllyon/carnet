@@ -186,3 +186,9 @@ describe('douleur dans une articulation', () => {
     assert.equal(e.exercices.pompes.bloque, true);
   });
 });
+
+test('une douleur avant la première série finie est gardée, sans compter une muscu', () => {
+  const e = apres([{ exercices: {}, prevues: 8, douleurs: ['pompes'] }]);
+  assert.equal(e.exercices.pompes.douleur, J[0]);
+  assert.notEqual(e.derniereMuscu, J[0]);
+});

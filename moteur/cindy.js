@@ -2,7 +2,7 @@
 
 import { ecartJours } from './dates.js';
 import { echelle, positionDe } from './programme.js';
-import { effetCourbatures, estAllegee } from './progression.js';
+import { arrete, effetCourbatures, estAllegee } from './progression.js';
 
 const PAS_S = 300;
 
@@ -29,11 +29,12 @@ export function construireCindy(contenu, etat, { semaine, courbatures, materiel 
   const { remplacant } = programme.exercices[tirage.ex];
   if (remplacant && materiel.elastique_tour_de_pied === false) tirage = { ...tirage, ex: remplacant, nom: programme.exercices[remplacant].nom, par: 'bras' };
   const mouvements = [tirage, cindy.mouvements.pompes, cindy.mouvements.squats]
-    .filter(m => !etat.exercices[m.ex]?.bloque)
+    .filter(m => !arrete(etat.exercices[m.ex], jour))
     .map(m => {
       if (!m.ex) return { ...m };
       const actuelle = etat.exercices[m.ex]?.position ?? 0;
       const position = m.ex === 'pompes' ? positionPompes(programme, actuelle, s.pompes) : actuelle;
+      if (m.ex === 'pompes' && etat.exercices.pompes?.mur) return { ...m, position, mur: true, texte: 'contre un mur' };
       return { ...m, position, texte: echelle(programme, m.ex)[position].texte };
     });
   return {

@@ -3,7 +3,7 @@
 
 import { ecartJours } from './dates.js';
 import { chargeDe, exercicesSeance, infosSemaine, numeroContenu } from './programme.js';
-import { effetCourbatures, enDebut, estAllegee, niveauxApresTest, positionsDe, preparer, testRecent, testsDus } from './progression.js';
+import { arrete, effetCourbatures, enDebut, estAllegee, niveauxApresTest, positionsDe, preparer, testRecent, testsDus } from './progression.js';
 
 // Même calcul de durée que le tableau « Vue d'ensemble » du programme.
 const ECHAUFFEMENT_S = 385;
@@ -30,8 +30,6 @@ function testsDeSeance(contenu, e, semaine, jour, materiel, reduite) {
     })
     .map(type => ({ type, ...TESTS[type], nom: exercices[TESTS[type].ex].nom, reserve: TESTS[type].tenue ? null : T.reserve_reps }));
 }
-
-const arrete = (x, jour) => !!x && (x.bloque || (!!x.retire && ecartJours(jour, x.retire) > 0));
 
 /** Choix et ordre des exercices d'une version courte : { ex, limite, duo }. */
 function exercicesCourts(versions, liste, version) {

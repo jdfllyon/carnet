@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { contenu } from './exemples/contenu.js';
-import { etatInitial } from '../moteur/etat.js';
+import { enregistrer, etatInitial } from '../moteur/etat.js';
 import { construireCindy } from '../moteur/cindy.js';
 
 const JOUR = '2027-06-10';
@@ -58,5 +58,19 @@ describe('réductions et attente', () => {
   test('sans le temps de l’échauffement et de la séance : rien', () => {
     assert.equal(construire(1, etat(), { minutes: 14 }), null);
     assert.equal(construire(1, etat(), { minutes: 15 }).duree_s, 600);
+  });
+});
+
+describe('douleurs pendant Cindy', () => {
+  const cindy = reste => ({ id: 'c', jour: JOUR, heure: '18:00:00', fin: 'x', genre: 'cindy', place: 'cindy', prevue_s: 600, faite_s: 600, tours: 4, ...reste });
+  test('l’exercice douloureux est retenu, puis bloqué s’il fait mal à nouveau', () => {
+    const e = enregistrer(contenu, etat(), cindy({ douleurs: ['pompes'] }));
+    assert.equal(e.exercices.pompes.douleur, JOUR);
+    const f = enregistrer(contenu, e, cindy({ id: 'd', jour: '2027-06-12', reponses_douleur: { pompes: 'presente' } }));
+    assert.equal(f.exercices.pompes.bloque, true);
+  });
+  test('pompes contre un mur, ou exercice retiré une semaine', () => {
+    assert.equal(mouvement(construire(1, etat({ exercices: { pompes: { mur: true } } })), 'pompes').texte, 'contre un mur');
+    assert.equal(mouvement(construire(1, etat({ exercices: { rowing_assis: { retire: '2027-06-15' } } })), 'rowing_assis'), undefined);
   });
 });
