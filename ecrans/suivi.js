@@ -2,6 +2,7 @@
 // Ni rouge, ni reproche : une donnée qui manque est dite, rien n'est inventé.
 
 import { bouton, carte, el } from '../modules/elements.js';
+import { icone } from '../modules/icones.js';
 import * as base from '../modules/base.js';
 import { copier } from '../modules/carnet.js';
 import { graphe, nombre } from '../modules/graphe.js';
@@ -60,7 +61,11 @@ export default async function suivi({ racine, aller, signaler, suite: [vue], raf
   await { poids, taille, muscu, rameur, apports, accueil }[ici ?? 'accueil']();
 
   function accueil() {
-    racine.append(point(), el('div', { class: 'pile' }, Object.entries(VUES).map(([cle, nom]) => bouton(nom, () => aller(`suivi/${cle}`), { 'data-action': cle }))));
+    const derniere = (type, unite) => { const m = s.mesures.filter(x => x.type === type).sort((a, b) => b.jour.localeCompare(a.jour))[0]; return m ? `${virgule(m.valeur)} ${unite}` : 'à noter'; };
+    const fini = genre => { const n = s.seances.filter(x => x.fin && x.genre === genre).length; return n ? `${n} séance${n > 1 ? 's' : ''}` : 'rien encore'; };
+    const TUILES = { poids: ['poids', derniere('poids', 'kg')], taille: ['ruban', derniere('taille', 'cm')], muscu: ['haltere', fini('muscu')], rameur: ['rameur', fini('rameur')], apports: ['assiette', 'sur 7 jours'] };
+    racine.append(el('ul', { class: 'vignettes trois' }, Object.entries(VUES).map(([cle, nom]) => el('li', {},
+      bouton([icone(TUILES[cle][0], 34), el('strong', {}, nom), el('small', {}, TUILES[cle][1])], () => aller(`suivi/${cle}`), { classe: 'tuile', 'data-action': cle })))), point());
   }
 
   function point() {
@@ -77,6 +82,10 @@ export default async function suivi({ racine, aller, signaler, suite: [vue], raf
       chiffres && p.depense.kcal && ['Dépense mesurée', `environ ${Math.round(p.depense.kcal / 10) * 10} kcal par jour`],
       ['Objectif', `${texteObjectif(p.objectif.ecart)}${chiffres ? `, ${p.cible.kcal} kcal par jour` : ''}`],
     ].filter(Boolean);
+    const vide = !p.seances.total && !s.mesures.some(m => ['poids', 'taille'].includes(m.type)) && p.apport.manque && !p.proposition;
+    if (vide) return bloc(el('p', { class: 'gros' }, 'Ton suivi commence ici : ta première séance, ton premier poids.'),
+      el('p', { class: 'doux' }, `Objectif : ${texteObjectif(p.objectif.ecart)}${chiffres ? `, ${p.cible.kcal} kcal par jour` : ''}.`),
+      el('div', { class: 'rangee egale' }, bouton('Noter mon poids', () => aller('suivi/poids'), { classe: 'principal' }), bouton('Mon tour de taille', () => aller('suivi/taille'))), p.objectif.ecart < 0 && signes());
     return bloc(
       el('dl', { class: 'faits' }, lignes.map(([t, v]) => el('div', {}, el('dt', {}, t), el('dd', {}, v)))),
       p.cible.raison && el('p', { class: 'doux' }, p.cible.raison),
@@ -158,7 +167,7 @@ export default async function suivi({ racine, aller, signaler, suite: [vue], raf
   function muscu() {
     const suites = seriesExercices(s.seances), { programme } = s.contenu, positions = positionsDe(programme, s.etat);
     const liste = Object.entries(suites);
-    if (!liste.length) return void racine.append(carte(null, el('p', { class: 'graphe-vide doux' }, 'Aucune muscu notée pour le moment.')));
+    if (!liste.length) return void racine.append(carte(null, el('p', { class: 'graphe-vide doux' }, 'Tes progrès s’afficheront ici après ta première séance de muscu.'), bouton('Voir la séance du jour', () => aller('aujourdhui'), { classe: 'principal' })));
     for (const [ex, tous] of liste) {
       const points = recents(tous), etapes = programme.exercices[ex] ? echelle(programme, ex) : null;
       const etape = etapes?.[positions[ex] ?? 0], tenue = points.at(-1)?.tenue;

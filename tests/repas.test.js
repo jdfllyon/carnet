@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { ajouterJours } from '../moteur/dates.js';
 import { PRINCIPAUX, trouver } from '../moteur/energie.js';
-import { apports, apresJournee, avecRepas, convient, feteDu, recettesDe, semainePermise, noter, paques, prevoirJournee, reglagesRepas, remplacer, semaineRepas } from '../moteur/repas.js';
+import { apports, apresJournee, convient, feteDu, recettesDe, semainePermise, noter, paques, prevoirJournee, reglagesRepas, semaineRepas } from '../moteur/repas.js';
 import { cuisiner } from '../moteur/stock.js';
 import { contenuRepas, simulerRepas } from './exemples/repas.js';
 
@@ -155,38 +155,6 @@ describe('noter', () => {
     const s = apresJournee(contenu, { stock: [], mange: [] }, j);
     assert.deepEqual(apresJournee(contenu, s, j), s);
     assert.equal(s.mange.length, 4);
-  });
-});
-
-describe('remplacer', () => {
-  const j = prevoirJournee(contenu, { jour: LUNDI });
-  test('trois à cinq propositions, à 10 % près', () => {
-    for (const x of j.repas) {
-      const liste = remplacer(contenu, j, x.moment);
-      assert.ok(liste.length >= 3 && liste.length <= 5, `${x.moment} : ${liste.length}`);
-      assert.equal(new Set([x.recette, ...liste.map(y => y.recette)]).size, liste.length + 1);
-      for (const y of liste) for (const n of ['kcal', 'proteines']) assert.ok(Math.abs(y.valeurs[n] / x.valeurs[n] - 1) <= 0.1001, `${y.recette}, ${n}`);
-    }
-  });
-  test('ni la base de l’autre repas, ni un plat qui ne s’emporte pas', () => {
-    for (const m of PRINCIPAUX) {
-      const autre = base(j.repas.find(x => PRINCIPAUX.includes(x.moment) && x.moment !== m));
-      assert.ok(remplacer(contenu, j, m).every(y => base(y) !== autre));
-    }
-    const froid = { cuisine: { micro_ondes_au_travail: false } };
-    assert.ok(remplacer(contenu, j, 'dejeuner', { reglages: froid }).every(y => trouver(contenu, y.recette).froid));
-  });
-  test('ce qu’il faut racheter suit le placard', () => {
-    const manque = placard => remplacer(contenu, j, 'diner', { placard }).flatMap(y => y.a_racheter.map(a => a.aliment));
-    assert.ok(!manque([]).includes('riz'));
-    assert.ok(manque([{ id: 'riz', en_stock: false }]).includes('riz'));
-  });
-  test('les autres repas ne bougent pas', () => {
-    const [nouveau] = remplacer(contenu, j, 'diner'), k = avecRepas(contenu, j, nouveau);
-    assert.deepEqual(k.repas.slice(0, 3), j.repas.slice(0, 3));
-    assert.equal(k.repas[3].recette, nouveau.recette);
-    assert.ok(Math.abs(k.total.kcal - k.repas.reduce((t, x) => t + x.valeurs.kcal, 0)) < 0.01);
-    assert.equal(j.repas[3].recette === nouveau.recette, false);
   });
 });
 

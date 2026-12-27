@@ -33,6 +33,7 @@ export async function situation(jour = aujourdhui()) {
     contenu, journal, materiel, jour, journee,
     etat: rejouer(contenu, journal, jour),
     elastiques: await nomsElastiques(),
+    explications: await base.reglage('explications') ?? 'auto',
     enCours: journal.seances.find(s => !s.fin) ?? null,
     faites: journal.seances.filter(s => s.fin && s.jour === jour),
   };

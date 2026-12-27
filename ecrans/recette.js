@@ -5,6 +5,7 @@ import { cuisinerLot, situationRepas } from '../modules/table.js';
 import { NUTRIMENTS, quantites, trouver, valeursDe } from '../moteur/energie.js';
 import { semaineRepas } from '../moteur/repas.js';
 import { copier } from '../modules/carnet.js';
+import { assiette } from '../modules/assiette.js';
 import { majuscule } from './commun.js';
 import { grammes, nomAliment } from './repas-commun.js';
 
@@ -22,6 +23,7 @@ export default async function recette({ racine, aller, signaler, suite: [id] }) 
   racine.append(
     el('header', { class: 'entete' }, bouton('Retour', () => history.back(), { classe: 'lien' }), el('h1', {}, r.nom),
       el('p', { class: 'doux' }, [`${r.actif_min} min actives, ${r.total_min} min en tout`, r.froid && 'se mange froid', r.congelateur_mois > 0 && `se congèle ${r.congelateur_mois} mois`].filter(Boolean).join(' · '))),
+    el('div', { class: 'grande-assiette' }, assiette(r, 200)),
     carte('Pour une part', liste(1)),
     r.parts > 1 ? carte(`Pour le lot de ${r.parts} parts`, liste(r.parts)) : null,
     carte('Étapes', el('ol', { class: 'etapes' }, r.etapes.map(e => el('li', {}, e)))),

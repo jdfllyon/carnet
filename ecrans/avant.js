@@ -1,6 +1,9 @@
 // Juste avant une séance : ce qu'il faut demander, puis le départ.
 
 import { bouton, carte, choix, el } from '../modules/elements.js';
+import { demo, vignette } from '../modules/demo.js';
+import { gesteDe } from '../modules/gestes.js';
+import { ouvrirGeste } from './expliquer.js';
 import * as base from '../modules/base.js';
 import { arretAExpliquer, aujourdhui, evenement, minutesDe, nouvelleSeance, proposition, situation } from '../modules/carnet.js';
 import { debloquer } from '../modules/alarme.js';
@@ -119,7 +122,7 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
               el('p', { class: 'changement' }, el('span', {}, o.sens === 'charge' ? 'comme avant' : o.texteDe), el('strong', {}, o.texteVers)),
               choix(o.nom, [[true, 'Je change'], [false, 'Je garde']], acceptes[o.ex], v => { acceptes[o.ex] = v; dessiner(); }))),
             consulter(m.consulter),
-            carte(`${m.prevues} séries, ${m.duree_min} min`, liste(m), m.raisons.length > 0 && el('p', { class: 'doux' }, majuscule(m.raisons.join(', ')) + '.'), arretes()),
+            carte(`${m.prevues} séries, ${m.duree_min} min`, el('p', { class: 'doux' }, 'Touche un exercice pour voir comment le faire.'), liste(m), m.raisons.length > 0 && el('p', { class: 'doux' }, majuscule(m.raisons.join(', ')) + '.'), arretes()),
             elastique && verification(dessiner),
             depart(offres.every(o => o.ex in acceptes) && elastiquePret(elastique), () => demarrer(m, args)));
         }
@@ -131,7 +134,10 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
 
   function liste(m) {
     const vus = [...new Map(m.etapes.map(e => [e.ex, e])).values()];
-    return el('ul', { class: 'places' }, vus.map(e => el('li', {}, el('span', {}, e.nom), el('small', {}, `${e.sur} × ${texteReps(e)}`))));
+    return el('ul', { class: 'vignettes' }, vus.map(e => {
+      const geste = gesteDe(e.ex, e.position, e.mur), dedans = [geste && vignette(geste), el('strong', {}, e.nom), el('small', {}, `${e.sur} séries de ${texteReps(e)}`)];
+      return el('li', {}, geste ? bouton(dedans, () => ouvrirGeste(geste, e.nom), { classe: 'tuile', 'data-geste': geste }) : dedans);
+    }));
   }
   function arretes() {
     const noms = Object.entries(preparer(contenu, etat, donnees()).exercices).filter(([, x]) => arrete(x, jour)).map(([ex]) => nomExercice(contenu, ex));
@@ -173,7 +179,10 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
           const elastique = m.mouvements.some(x => contenu.programme.exercices[x.ex]?.charge === 'elastique');
           fin.push(
             carte(`${m.duree_s / 60} min, ${m.tours[0]} à ${m.tours[1]} tours`,
-              el('ul', { class: 'places' }, m.mouvements.map(x => el('li', {}, el('span', {}, `${x.reps} ${x.nom.toLowerCase()}`), el('small', {}, x.texte ?? '')))),
+              el('ul', { class: 'vignettes' }, m.mouvements.map(x => {
+                const geste = gesteDe(x.ex ?? 'squats', x.position ?? 0), dedans = [geste && vignette(geste), el('strong', {}, `${x.reps} ${x.nom.toLowerCase()}`), el('small', {}, x.texte ?? '')];
+                return el('li', {}, geste ? bouton(dedans, () => ouvrirGeste(geste, x.nom), { classe: 'tuile' }) : dedans);
+              })),
               el('p', {}, `Garde ${m.reserve} répétitions en réserve : coupe avant de peiner.`),
               el('ul', { class: 'conseils' }, contenu.cindy.conseils.map(x => el('li', {}, x)))),
             elastique && verification(dessiner),
@@ -214,6 +223,7 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
       const max = contenu.rameur.cran_max;
       racine.replaceChildren(...[
         entete(),
+        el('div', { class: 'scene' }, demo('rameur'), bouton('Le geste', () => ouvrirGeste('rameur', 'Bien ramer'), { classe: 'sur-scene', 'data-action': 'geste' })),
         carte(`${retenu.duree_s / 60} min`, retenu !== c && el('p', { class: 'titre' }, `« ${retenu.nom} »`), profil(segs), el('p', {}, fiche?.consigne),
           retenu.raison && el('p', { class: 'doux' }, majuscule(retenu.raison) + '.'),
           retenu.facile && el('p', { class: 'doux' }, 'Séance facile : effort 2 à 3 sur 10.')),

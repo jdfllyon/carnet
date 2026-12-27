@@ -7,7 +7,8 @@ import { ajouterJours, lundiDe } from '../moteur/dates.js';
 import { sportDuJour, sportMoyen, TOLERANCE, trouver } from '../moteur/energie.js';
 import { rejouer } from '../moteur/etat.js';
 import { besoinsSuivis } from '../moteur/objectif.js';
-import { apresJournee, avecRepas, prevoirJournee, remplacer, semaineRepas } from '../moteur/repas.js';
+import { avisJournee, corriger, options } from '../moteur/choix.js';
+import { apresJournee, prevoirJournee, semaineRepas } from '../moteur/repas.js';
 import { cuisiner, sortir } from '../moteur/stock.js';
 import { annuler, noterEntree, partsManquantes } from '../moteur/saisie.js';
 
@@ -60,22 +61,35 @@ const cle = (s, type) => JSON.stringify([type, s.contenu.version, s.moteur]);
 const memeCible = (s, menu) => Math.abs(menu.besoins.cible - s.besoins.cible) <= TOLERANCE;
 
 /**
- * Le menu d'un jour : celui qui est gardé s'il tient encore, sinon un nouveau. Il n'est pas enregistré ici.
- * type : sans réponse, une journée travaillée.
+ * Le menu d'un jour : celui qui est gardé s'il tient encore, sinon un nouveau, avec les plats choisis pour ce jour.
+ * Il n'est pas enregistré ici. type : sans réponse, une journée travaillée.
  */
-export async function menuDe(s, jour, type = journeeDe(s, jour)?.type ?? 'travail') {
+export async function menuDe(s, jour, type = typeDe(s, jour)) {
   const gardee = journeeDe(s, jour)?.menu, notes = Object.values(entreesDe(s, jour));
   const situation = await avantDe(s, jour);
   if (gardee && (notes.length || (gardee.cle === cle(s, type) && memeCible(s, gardee) && !partsManquantes(gardee, situation.stock, notes)))) return gardee;
-  const menu = prevoirJournee(s.contenu, { jour, type, stock: situation.stock, mange: situation.mange, reglages: s.moteur, besoins: s.besoins });
+  let menu = prevoirJournee(s.contenu, { jour, type, stock: situation.stock, mange: situation.mange, reglages: s.moteur, besoins: s.besoins });
+  for (const [moment, recette] of Object.entries(journeeDe(s, jour)?.choix ?? {})) {
+    const o = options(s.contenu, menu, moment, { ...await pourChoisir(s, jour), seule: recette })[0];
+    if (o) menu = o.journee;
+  }
   return { ...menu, cle: cle(s, type) };
 }
+/** Travaillée ou libre : la réponse du soir, sinon ce qui a été dit d'avance dans les repas. */
+export const typeDe = (s, jour) => journeeDe(s, jour)?.type ?? journeeDe(s, jour)?.type_prevu ?? 'travail';
 
-/** Le stock et ce qui est mangé à l'aube d'un jour : pour demain, la journée en cours est finie comme prévu. */
-async function avantDe(s, jour) {
-  let situation = { stock: s.stock, mange: s.mange.filter(m => m.jour !== jour) };
-  if (jour > s.jour) situation = apresJournee(s.contenu, situation, await menuDe(s, s.jour));
-  return situation;
+/** Le stock et ce qui est mangé à l'aube d'un jour : les jours d'ici là sont finis comme prévu. */
+function avantDe(s, jour) {
+  if (jour <= s.jour) return { stock: s.stock, mange: s.mange.filter(m => m.jour !== jour) };
+  s.aubes ??= new Map();
+  if (!s.aubes.has(jour)) {
+    s.aubes.set(jour, (async () => {
+      const veille = ajouterJours(jour, -1);
+      const situation = veille === s.jour ? { stock: s.stock, mange: s.mange } : await avantDe(s, veille);
+      return apresJournee(s.contenu, situation, await menuDe(s, veille));
+    })());
+  }
+  return s.aubes.get(jour);
 }
 
 /** Le menu du jour, enregistré : ce qui est affiché ne change plus d'une ouverture à l'autre. */
@@ -88,12 +102,39 @@ export async function menuDuJour(s) {
   return menu;
 }
 
-/** Les repas qui peuvent prendre la place d'un autre. */
-export async function propositions(s, menu, moment) {
-  const situation = await avantDe(s, menu.jour);
-  return remplacer(s.contenu, menu, moment, { ...situation, reglages: s.moteur, placard: s.placard });
+const pourChoisir = async (s, jour) => ({ ...await avantDe(s, jour), reglages: s.moteur, placard: s.placard, notes: entreesDe(s, jour) });
+
+/** Les plats possibles à un moment, l'avis sur la journée, et le changement qui la rend cohérente. */
+export const optionsDe = async (s, menu, moment) => options(s.contenu, menu, moment, await pourChoisir(s, menu.jour));
+export const avisDe = async (s, menu) => avisJournee(s.contenu, menu, await pourChoisir(s, menu.jour));
+export const corrigerMenu = async (s, menu) => corriger(s.contenu, menu, await pourChoisir(s, menu.jour));
+
+/** Garde le plat choisi pour un jour : il reste choisi même si le reste du menu est refait. */
+export async function garderChoix(s, option) {
+  const { jour, cle: _, ...menu } = option.journee, { moment, recette } = option.repas;
+  const avant = journeeDe(s, jour) ?? await base.lire('journees', jour);
+  return garderJour(s, jour, { menu: { ...menu, jour, cle: cle(s, menu.type) }, choix: { ...avant?.choix, [moment]: recette } });
 }
-export const remplacerDans = (s, menu, proposition) => ({ ...avecRepas(s.contenu, menu, proposition, s.moteur), cle: menu.cle });
+/** Ce qu'il manque pour les plats choisis d'une semaine, à partir d'aujourd'hui : [{aliment, g}]. */
+export function choixAAcheter(s, lundi) {
+  const chez = new Set(s.placard.filter(p => p.en_stock).map(p => p.id)), total = new Map();
+  for (const j of s.journees) {
+    if (!j.choix || !j.menu || j.id < s.jour || lundiDe(j.id) !== lundi) continue;
+    for (const x of j.menu.a_preparer) {
+      if (x.quoi !== 'acheter' || j.choix[x.moment] !== x.recette || j.mange?.[x.moment]) continue;
+      for (const a of x.aliments) if (!chez.has(a.aliment)) total.set(a.aliment, (total.get(a.aliment) ?? 0) + a.g);
+    }
+  }
+  return [...total].map(([aliment, g]) => ({ aliment, g }));
+}
+/** Laisse à nouveau l'app composer ce jour, ou change son genre (travaillé ou libre). */
+export const refaireJour = (s, jour, champs = { choix: null }) => garderJour(s, jour, { menu: null, ...champs });
+
+async function garderJour(s, jour, champs) {
+  const j = await majJournee(jour, champs);
+  s.journees = [...s.journees.filter(x => x.id !== jour), j];
+  s.aubes = null;                      // les jours suivants en dépendent
+}
 
 /** Ce qui change dans le stock, à écrire d'un bloc avec le reste du geste. */
 function gestesStock(ancien, nouveau) {

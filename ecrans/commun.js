@@ -1,6 +1,8 @@
 // Textes et morceaux partagés par les écrans.
 
 import { el } from '../modules/elements.js';
+import { vignette } from '../modules/demo.js';
+import { gesteDe } from '../modules/gestes.js';
 import { construireMuscu } from '../moteur/muscu.js';
 import { segments } from '../moteur/rameur.js';
 
@@ -66,15 +68,20 @@ export function profil(segs, rang = -1) {
     el('i', { class: `${teinte(s)}${i < rang ? ' passe' : i === rang ? ' ici' : ''}`, style: { flex: `${s.duree_s} 1 0`, height: `${niveau(s)}%` } })));
 }
 
+/** Les exercices d'une séance, en images. */
+export const bande = etapes => el('ul', { class: 'bande' }, [...new Map(etapes.map(e => [e.ex, e])).values()].map(e => {
+  const geste = gesteDe(e.ex, e.position, e.mur);
+  return el('li', {}, geste && vignette(geste), el('span', {}, e.nom));
+}));
+
 /** Ce que contient une séance proposée, en une ligne ou un dessin. */
 export function apercu(s, semaine, c, minutes) {
   if (c.genre === 'muscu') {
     const m = construireMuscu(s.contenu, s.etat, { semaine, modele: c.modele, minutes, jour: s.jour, materiel: s.materiel, lendemain: c.lendemain });
-    const noms = [...new Set(m.etapes.map(e => e.nom.toLowerCase()))];
-    return [el('p', { class: 'doux' }, noms.join(', ')), c.tests?.length ? el('p', { class: 'doux' }, `Avec ${c.tests.length > 1 ? 'les tests' : 'un test'} au début.`) : null,
+    return [bande(m.etapes), c.tests?.length ? el('p', { class: 'doux' }, `Avec ${c.tests.length > 1 ? 'les tests' : 'un test'} au début.`) : null,
       m.raisons.length ? el('p', { class: 'doux' }, majuscule(m.raisons.join(', ')) + '.') : null];
   }
   if (c.genre === 'rameur') return [profil(segments(s.contenu, s.etat, c)), c.raison && el('p', { class: 'doux' }, majuscule(c.raison) + '.')];
-  if (c.genre === 'cindy') return el('p', { class: 'doux' }, `${c.tours[0]} à ${c.tours[1]} tours visés`);
+  if (c.genre === 'cindy') return [bande([{ ex: 'tractions', position: 1, nom: 'Tirer' }, { ex: 'pompes', position: 3, nom: 'Pompes' }, { ex: 'squats', nom: 'Squats' }]), el('p', { class: 'doux' }, `${c.tours[0]} à ${c.tours[1]} tours visés`)];
   return null;
 }

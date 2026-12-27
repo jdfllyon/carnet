@@ -3,7 +3,8 @@
 import { bouton, carte, choix, el } from '../modules/elements.js';
 import { evenement, minutesDe, proposition, situation } from '../modules/carnet.js';
 import { seancesOuvertes } from '../moteur/etat.js';
-import { imposerRameur } from '../moteur/rameur.js';
+import { imposerRameur, segments } from '../moteur/rameur.js';
+import { profil } from './commun.js';
 
 const GENRES = { endurance: 'Endurance', fractionne_court: 'Fractionné court', fractionne_long: 'Fractionné long' };
 
@@ -21,7 +22,7 @@ export default async function bibliotheque({ racine, aller, rafraichir }) {
     racine.append(el('h2', { class: 'etiquette' }, titre), ...s.contenu.rameur.seances.filter(x => x.genre === genre).map(x => {
       const c = ouvert && imposerRameur(s.contenu, s.etat, { modele: x.id, semaine: semaineCourante(s.etat, p), minutes: minutesDe(s.journee), jour: s.jour });
       const avis = s.etat.rameur.avis[x.id];
-      return el('section', { class: 'carte', 'data-modele': x.id }, el('p', { class: 'titre petit' }, x.nom), el('p', { class: 'doux' }, x.consigne),
+      return el('section', { class: 'carte', 'data-modele': x.id }, el('p', { class: 'titre petit' }, x.nom), c && !c.impossible && profil(segments(s.contenu, s.etat, c)), el('p', { class: 'doux' }, x.consigne),
         choix(`Avis, ${x.nom}`, [['refaire', 'À refaire'], ['eviter', 'À éviter']], avis, async v => {
           await evenement('avis', { modele: x.id, avis: avis === v ? null : v });
           await rafraichir();

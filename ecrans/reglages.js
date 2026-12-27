@@ -64,6 +64,8 @@ export default async function reglages({ racine, aller, signaler, rafraichir }) 
     el('header', { class: 'entete' }, bouton('Retour', () => aller('aujourdhui'), { classe: 'lien' }), el('h1', {}, 'Réglages')),
     carte('Profil', el('p', {}, [profil.sexe, profil.age && `${profil.age} ans`, profil.taille_cm && `${profil.taille_cm} cm`, profil.poids_kg && `${profil.poids_kg} kg`].filter(Boolean).join(', ') || 'Non renseigné.'),
       el('p', { class: 'doux' }, 'Vient du fichier de contenu.')),
+    carte('Explications des gestes', el('p', { class: 'doux' }, 'La vidéo et le pas à pas, juste avant chaque exercice.'),
+      choix('Explications', [['auto', 'Les deux premières fois'], ['toujours', 'Toujours'], ['jamais', 'Jamais']], s.explications, async v => { await base.regler('explications', v); await rafraichir(); }, 'liste')),
     await formulaireMateriel(contenu),
     await formulaireRepas(contenu, rafraichir),
     carte('Après la semaine 13', choix('Suite', [['entretien', 'Entretien'], ...(cindyOk ? [['cindy', 'Cindy']] : [])], suite, async v => { if (v === suite) return; await evenement('suite', { mode: v }); await rafraichir(); }),

@@ -1,4 +1,8 @@
 import { bouton, carte, el } from '../modules/elements.js';
+import { demo } from '../modules/demo.js';
+import { gesteDe } from '../modules/gestes.js';
+import { icone } from '../modules/icones.js';
+import { construireMuscu } from '../moteur/muscu.js';
 import { arretAExpliquer, evenement, minutesDe, proposition, situation, terminer, copier } from '../modules/carnet.js';
 import * as base from '../modules/base.js';
 import { ajouterJours, ecrireJour } from '../moteur/dates.js';
@@ -6,13 +10,11 @@ import { dansLOrdre, seancesOuvertes } from '../moteur/etat.js';
 import { apercu, majuscule, nomChoix, nomSeance, nomSemaine } from './commun.js';
 import { choisirAutre } from './changer.js';
 import { carteRepas, preparation } from './menu.js';
-import { majJournee, remplacerDans, situationRepas } from '../modules/table.js';
+import { garderChoix, majJournee, situationRepas } from '../modules/table.js';
 
 // Le caractère « roue dentée » dépend des polices du téléphone : on la dessine.
 function roue() {
-  const lien = el('a', { class: 'roue', href: '#/reglages', 'aria-label': 'Réglages' });
-  lien.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke-width="3"/></svg>';
-  return lien;
+  return el('a', { class: 'roue', href: '#/reglages', 'aria-label': 'Réglages' }, icone('roue', 28));
 }
 
 export default async function aujourdhui({ racine, aller, signaler, rafraichir }) {
@@ -24,7 +26,7 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
   const r = await situationRepas();
   if (r) racine.append(await carteRepas(r, {
     apres: rafraichir, copie: () => copier(signaler),
-    changer: async (menu, proposition) => { await majJournee(menu.jour, { menu: remplacerDans(r, menu, proposition) }); rafraichir(); },
+    changer: async option => { await garderChoix(r, option); rafraichir(); },
   }));
   racine.append(await carteDemain());
 
@@ -80,17 +82,27 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
         c.ouverture && c.ouverture > s.jour && el('p', { class: 'doux' }, `La semaine suivante s’ouvre ${ecrireJour(c.ouverture)}.`),
         !dejaFait && el('div', { class: 'rangee fin' }, changer));
     }
-    return el('section', { class: dejaFait ? 'carte' : 'carte forte' }, tete,
+    const geste = dejaFait ? null : gesteDuJour(p.semaine, c, minutes);
+    const nouvelle = s.explications !== 'jamais' && !s.journal.seances.some(x => x.fin && x.genre === c.genre);
+    return el('section', { class: dejaFait ? 'carte' : 'carte forte' }, geste && el('div', { class: 'scene' }, demo(geste)), tete,
       el('div', { class: 'ligne-titre' }, el('p', { class: 'titre' }, nomChoix(c)), el('span', { class: 'duree' }, `${Math.round(c.duree_min)} min`)),
       apercu(s, p.semaine, c, minutes),
       minutes && el('p', { class: 'doux' }, `Temps prévu : ${minutes} min.`),
-      el('div', { class: 'rangee' }, bouton('Commencer', () => aller(`avant/${c.place}`), { classe: dejaFait ? '' : 'principal', 'data-action': 'commencer' }), changer));
+      nouvelle && ['muscu', 'rameur'].includes(c.genre) && el('p', { class: 'info' }, icone('livre'), 'Première fois : chaque geste est expliqué pas à pas.'),
+      bouton('Commencer', () => aller(`avant/${c.place}`), { classe: dejaFait ? 'large' : 'principal large', 'data-action': 'commencer' }), changer);
+  }
+
+  function gesteDuJour(semaine, c, minutes) {
+    if (c.genre === 'rameur') return 'rameur';
+    if (c.genre !== 'muscu') return gesteDe('pompes', 3);
+    const e = construireMuscu(s.contenu, s.etat, { semaine, modele: c.modele, minutes, jour: s.jour, materiel: s.materiel, lendemain: c.lendemain }).etapes[0];
+    return e && gesteDe(e.ex, e.position, e.mur);
   }
 
   async function carteDemain() {
     const jour = ajouterJours(s.jour, 1), prevue = await base.lire('journees', jour);
     if (!prevue?.type) {
-      return carte('Demain', el('div', { class: 'rangee egale' },
+      return carte('Demain', el('p', {}, 'Prépare ta journée : séance et repas.'), el('div', { class: 'rangee egale' },
         bouton('Je travaille', () => aller('demain/travail'), { 'data-action': 'travail' }), bouton('Je suis libre', () => aller('demain/libre'), { 'data-action': 'libre' })));
     }
     const d = await situation(jour), p = proposition(d);

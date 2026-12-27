@@ -33,8 +33,8 @@ test('premier lancement : contenu, sécurité, questionnaire, matériel', option
 
   await o.fournir('input[name=contenu]', JSON.stringify(avecQuestions));
   await o.action('neuf');
-  await o.action('lu');
-  assert.equal(await o.nav.evaluer(() => document.querySelector('[data-action="valider-questionnaire"]').disabled), true);
+  for (let page = 0; page < 3; page++) await o.toucher(`[data-action="lu"][data-page="${page}"]`);
+  assert.equal(await o.nav.evaluer(() => document.querySelector('[data-action="valider-questionnaire"]')), null, 'rien à valider avant la dernière réponse');
   for (let i = 1; i <= 7; i++) await o.toucher(`[aria-label="Question ${i}"] [data-valeur="non"]`);
   await o.action('valider-questionnaire');
   await o.toucher('[data-objet="barre"] [data-valeur="true"]');
@@ -150,7 +150,7 @@ test('une mise à jour ne s’installe pas pendant une séance', options, async 
   await o.aller('seances');
   await o.nav.attendre(() => document.title === 'Carnet neuf', { delai: 15000 });
   assert.equal(await version(), 'essai-2');
-  assert.deepEqual((await o.nav.evaluer(() => caches.keys())).sort(), ['autre-site', 'carnet-essai-2', 'carnet-meta']);
+  assert.deepEqual((await o.nav.evaluer(() => caches.keys())).sort(), ['autre-site', 'carnet-demos', 'carnet-essai-2', 'carnet-meta']);
 });
 
 test('une mise à jour s’installe à l’ouverture, sans rien toucher', options, async t => {

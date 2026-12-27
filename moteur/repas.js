@@ -3,8 +3,8 @@
 
 import { ajouterJours, ecartJours, lundiDe, rangDansSemaine } from './dates.js';
 import {
-  additionner, alimentDuMois, besoins as calculerBesoins, CRANS_FICHE, estOleagineux, LAITAGE, NOIX, PAIN, PRINCIPAUX, quantites, regler,
-  sportMoyen, TOLERANCE as TOLERANCE_KCAL, trouver, valeurs,
+  additionner, alimentDuMois, besoins as calculerBesoins, CRANS_FICHE, estOleagineux, quantites, regler, sportMoyen,
+  TOLERANCE as TOLERANCE_KCAL, trouver, valeurs,
 } from './energie.js';
 import { A_CONGELER, cuisiner, manger, peutCongeler } from './stock.js';
 
@@ -71,7 +71,7 @@ export function apports(contenu, recette, sans = []) {
 }
 const COMPTES = ['legumes_secs', 'oeufs', 'soja', 'fromage'];
 const zero = () => ({ legumes_secs: 0, oeufs: 0, soja: 0, fromage: 0 });
-const ajouter = (comptes, a) => { for (const k of COMPTES) comptes[k] += a[k]; return comptes; };
+export const ajouter = (comptes, a) => { for (const k of COMPTES) comptes[k] += a[k]; return comptes; };
 
 /** Les réglages, complétés par ceux du profil. */
 export function reglagesRepas(contenu, reglages = {}) {
@@ -155,7 +155,7 @@ function sobre(contenu, recette) {
 
 /** Tout ce qui ne change pas d'un jour à l'autre pour un contenu : une table par recette, gardée en mémoire. */
 const memoire = new WeakMap();
-function fiches(contenu) {
+export function fiches(contenu) {
   if (!memoire.has(contenu)) {
     memoire.set(contenu, new Map(contenu.recettes.map(recette => [recette.id, {
       recette, apports: apports(contenu, recette), rapide: recette.file === 'travail' && recette.actif_min <= RAPIDE_MIN,
@@ -201,7 +201,7 @@ function vivier(contenu, semaine, r) {
 }
 
 /** Une part à prendre par recette et par lieu : la plus proche de sa limite. */
-function partsPretes(stock, jour) {
+export function partsPretes(stock, jour) {
   const vues = new Map();
   for (const p of stock) {
     if (p.limite < jour) continue;
@@ -313,7 +313,7 @@ function finDeSemaine(e, offre, r) {
 }
 
 /** Ce qui a été mangé et cuisiné depuis lundi. */
-function depart(contenu, stock, mange, jour, lundi) {
+export function depart(contenu, stock, mange, jour, lundi) {
   const F = fiches(contenu), comptes = zero(), cuisines = new Set(), fois = new Map(), hier = new Set();
   for (const m of mange) {
     const f = F.get(m.recette);
@@ -413,7 +413,7 @@ const enRepas = (x, moment, jour, mois) => {
 const VEILLE = /^La veille/;
 
 /** Les aliments que la semaine type fait déjà acheter. */
-function dejaAchete(contenu, semaine) {
+export function dejaAchete(contenu, semaine) {
   return new Set(recettesDe(semaine.paquet).flatMap(id => quantites(trouver(contenu, id), { mois: semaine.mois }).map(l => l.aliment)));
 }
 
@@ -440,7 +440,7 @@ function ceSoir(contenu, semaine, type, repas) {
   return { a_sortir, a_preparer };
 }
 
-const complet = (contenu, journee, repas, semaine) => {
+export const complet = (contenu, journee, repas, semaine) => {
   const total = additionner(repas.map(x => x.valeurs));
   return { ...journee, repas, total, ecart_kcal: total.kcal - journee.besoins.cible, ...ceSoir(contenu, semaine, journee.type, repas) };
 };
@@ -484,10 +484,6 @@ export function prevoirJournee(contenu, { jour, type = null, stock = [], mange =
   return complet(contenu, { jour, type: t, ...place, besoins: b, atteint: mieux.regle.atteint, fete: feteDu(contenu, jour) }, repas, semaine);
 }
 
-/** La journée avec un repas remplacé. Les autres ne bougent pas. */
-export const avecRepas = (contenu, journee, nouveau, reglages = {}) =>
-  complet(contenu, journee, journee.repas.map(x => (x.moment === nouveau.moment ? nouveau : x)), semainePermise(contenu, semaineRepas(contenu, journee.jour), reglages));
-
 /**
  * Un repas prévu est mangé : la part quitte le stock, ou la cuisson y entre et l'assiette en sort.
  * Rend {stock, mange}. Une cuisson déjà enregistrée ce jour-là n'est pas comptée deux fois.
@@ -507,90 +503,3 @@ export function noter(contenu, { stock, mange }, jour, repas) {
 export const apresJournee = (contenu, situation, journee) => journee.repas
   .filter(x => !situation.mange.some(m => m.jour === journee.jour && m.moment === x.moment))
   .reduce((s, x) => noter(contenu, s, journee.jour, x), situation);
-
-/* ---------- changer un repas ---------- */
-
-const TOLERANCE = 0.1, PROPOSITIONS = 5;
-const LAITAGES_G = [0, 50, 100, 150, 200], PARTS_COLLATION = [1, 0.9, 0.8, 0.7, 0.6, 1.1, 1.2];
-
-/** Les quantités d'une recette qui s'approchent le plus des calories et des protéines du repas remplacé ; null si c'est trop loin. */
-function ajuster(contenu, recette, mois, vise) {
-  const essais = [];
-  const parts = recette.type === 'collation' ? PARTS_COLLATION : [1];
-  const crans = !recette.feculent ? [null] : recette.feculent.dans_le_plat ? [CRANS_FICHE] : [1, 2, 3, 4];
-  const pains = recette.feculent?.dans_le_plat && contenu.aliments[PAIN.aliment] ? [0, 1, 2] : [0];
-  const coques = recette.ingredients.map(i => alimentDuMois(i, mois)).filter(c => estOleagineux(contenu, c));
-  const noix = recette.type === 'collation' && contenu.aliments[NOIX.aliment] ? [0, 1] : [0];
-  for (const part of parts) for (const x of noix) for (const c of crans) for (const p of pains) for (const g of contenu.aliments[LAITAGE.aliment] ? LAITAGES_G : [0]) for (const sans of coques.length ? [[], coques] : [[]]) {
-    const ajouts = [...(p ? [{ ...PAIN, g: PAIN.g * p }] : []), ...(g ? [{ ...LAITAGE, g }] : []), ...(x ? [NOIX] : [])];
-    essais.push({ crans: c, part, ajouts, sans, ecarts: ajouts.length + (part !== 1) + (sans.length > 0) });
-  }
-  let mieux = null;
-  for (const o of essais) {
-    let kcal = 0, prot = 0;
-    for (const l of quantites(recette, { ...o, crans: o.crans ?? 0, mois })) { const a = contenu.aliments[l.aliment]; kcal += (a.kcal ?? 0) * l.g / 100; prot += (a.proteines ?? 0) * l.g / 100; }
-    const dk = Math.abs(kcal / vise.kcal - 1), dp = Math.abs(prot / vise.proteines - 1);
-    if (dk > TOLERANCE || dp > TOLERANCE) continue;
-    const cout = o.ecarts + 5 * (dk + dp);
-    if (!mieux || cout < mieux.cout) mieux = { cout, crans: o.crans, part: o.part, ajouts: o.ajouts, sans: o.sans };
-  }
-  return mieux;
-}
-
-/**
- * De 3 à 5 repas à la place d'un autre, à 10 % près en calories et en protéines, du plus simple au plus loin du plan.
- * repas : le moment, ou le repas. placard : [{id: aliment, en_stock}].
- * Chaque proposition a la forme d'un repas, avec en plus `a_racheter: [{aliment, g}]` ; `avecRepas` la met dans la journée.
- */
-export function remplacer(contenu, journee, repas, { stock = [], mange = [], reglages = {}, placard = [] } = {}) {
-  const moment = typeof repas === 'string' ? repas : repas.moment;
-  const actuel = journee.repas.find(x => x.moment === moment);
-  const r = reglagesRepas(contenu, reglages), F = fiches(contenu);
-  const semaine = semainePermise(contenu, semaineRepas(contenu, journee.jour), r), principal = PRINCIPAUX.includes(moment);
-  const autres = journee.repas.filter(x => x.moment !== moment);
-  const bases = new Set(principal ? autres.filter(x => PRINCIPAUX.includes(x.moment)).map(x => F.get(x.recette)?.recette.base) : []);
-  const comptes = autres.reduce((c, x) => (F.has(x.recette) ? ajouter(c, apports(contenu, F.get(x.recette).recette, x.sans)) : c), depart(contenu, stock, mange, journee.jour, semaine.lundi).comptes);
-  const avant = depasse(comptes, r);
-  const aEmporter = journee.type === 'travail' && moment === 'dejeuner', soirDeTravail = journee.type === 'travail' && moment === 'diner';
-  const achete = dejaAchete(contenu, semaine), chez = new Map(placard.map(p => [p.id, p.en_stock]));
-
-  const candidats = [];
-  const examiner = (f, portion) => {
-    const { recette } = f, mois = portion?.mois ?? semaine.mois;
-    if (recette.id === actuel.recette || autres.some(x => x.recette === recette.id) || bases.has(recette.base)) return;
-    if (aEmporter && !emportable(recette, r)) return;
-    if (portion && recette.ingredients.some(i => r.sans.includes(alimentDuMois(i, mois)))) return;
-    if (soirDeTravail && !portion && recette.actif_min > 30) return;
-    if (depasse(ajouter({ ...comptes }, f.apports), r) > avant + 1e-9) return;
-    const o = ajuster(contenu, recette, mois, actuel.valeurs);
-    if (!o) return;
-    const { cout, ...reglage } = o;
-    const lignes = quantites(recette, { ...reglage, crans: reglage.crans ?? 0, mois });
-    const a_racheter = lignes.filter(l => !(portion && l.role === 'ingredient'))
-      .filter(l => { const la = chez.get(l.aliment); return la === undefined ? !achete.has(l.aliment) : !la; })
-      .map(l => ({ aliment: l.aliment, g: l.g }));
-    const longueur = portion ? 0 : recette.actif_min / 10 + (soirDeTravail ? recette.total_min / 60 : 0);
-    candidats.push({
-      prix: cout + a_racheter.length + longueur - (portion ? 5 : 0),
-      proposition: {
-        moment, recette: recette.id, mois, portion: portion?.id ?? null, lieu: portion?.lieu ?? null, cuisine_le: portion?.cuisine_le ?? journee.jour,
-        cuisson: portion || !principal ? null : { parts: 1, congeler: 0 }, ...reglage,
-        valeurs: { ...valeurs(contenu, recette, { ...reglage, crans: reglage.crans ?? 0, mois }) }, a_racheter,
-      },
-    });
-  };
-  const types = principal ? ['plat', 'placard', 'fete'] : [moment];
-  const prises = new Set(autres.map(x => x.portion).filter(Boolean));
-  if (principal) for (const p of partsPretes(stock.filter(x => !prises.has(x.id)), journee.jour)) if (F.has(p.recette)) examiner(F.get(p.recette), p);
-  for (const f of F.values()) if (types.includes(f.recette.type) && (!principal || f.recette.feculent) && convient(contenu, f.recette, semaine.mois, r)) examiner(f, null);
-
-  candidats.sort((a, b) => a.prix - b.prix);
-  const vues = new Set(), propositions = [];
-  for (const { proposition } of candidats) {
-    if (vues.has(proposition.recette)) continue;
-    vues.add(proposition.recette);
-    propositions.push(proposition);
-    if (propositions.length === PROPOSITIONS) break;
-  }
-  return propositions;
-}

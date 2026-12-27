@@ -1,6 +1,9 @@
 // Cindy : le temps restant, les trois mouvements et un gros bouton « Tour fini ».
 
-import { bouton, carte, chaque, compteur, dessin, el } from '../modules/elements.js';
+import { bouton, carte, chaque, compteur, el } from '../modules/elements.js';
+import { scene } from '../modules/demo.js';
+import { gesteDe } from '../modules/gestes.js';
+import { ouvrirGeste } from './expliquer.js';
 import { debloquer, programmer, taire } from '../modules/alarme.js';
 import { arretee, arreter, ecoule, ecrireDuree, instant, repartir } from '../moteur/horloge.js';
 import { nomExercice } from './commun.js';
@@ -77,7 +80,7 @@ export default function conduireCindy({ racine, s, session, finir, signaler }) {
       el('div', { class: 'coeur' }, el('p', { class: 'geant-temps' }),
         el('p', { class: 'cadence' }, el('b', { class: 'tours' }, String(n)), n > 1 ? ' tours' : ' tour'),
         rythme && el('p', { class: 'reglage' }, `${ecrireDuree(rythme)} par tour, le dernier en ${ecrireDuree(passages[n - 1] - (passages[n - 2] ?? 0))}`)),
-      el('ul', { class: 'mouvements' }, mouvements.map(m => el('li', {}, dessin(s.contenu, m.ex ?? 'squats', m.position ?? 0), el('b', {}, String(m.reps)), el('span', {}, m.nom.toLowerCase()), el('small', {}, m.texte ?? '')))),
+      el('ul', { class: 'mouvements' }, mouvements.map(m => el('li', {}, scene(s.contenu, m.ex ?? 'squats', m.position ?? 0, gesteDe(m.ex ?? 'squats', m.position ?? 0), { auToucher: () => ouvrirGeste(gesteDe(m.ex ?? 'squats', m.position ?? 0), m.nom) }), el('b', {}, String(m.reps)), el('span', {}, m.nom.toLowerCase()), el('small', {}, m.texte ?? '')))),
       el('div', { class: 'bas' },
         arrete() ? bouton('Reprendre', relancer, { classe: 'principal large', 'data-action': 'relancer' })
           : bouton('Tour fini', () => { const t = temps(); session.changer(x => (x.en_cours.passages.length === n ? void (x.en_cours.passages.push(t), x.tours = n + 1) : false)); }, { classe: 'principal large enorme', 'data-action': 'tour' }),

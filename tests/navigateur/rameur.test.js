@@ -11,6 +11,9 @@ test('rameur complet : cran trouvé, coupure, bips', options, async t => {
   const o = await ouvrirCarnet(paquet, passe(paquet, 1));
   t.after(() => o.nav.fermer());
   const duJour = async () => (await o.table('seances')).find(x => x.jour === AUJOURDHUI);
+  // cet essai avance l'horloge de près de deux heures : le soir, il part de midi pour ne pas passer minuit
+  const heure = new Date().getHours();
+  if (heure >= 20) await o.avancer((12 - heure) * 3600);
 
   await o.action('commencer');
   await o.action('partir');

@@ -7,6 +7,8 @@ import { crans, lireRetour, recevoir } from '../moteur/skiff.js';
 import { surAndroid, ouvrirSkiff } from '../modules/skiff.js';
 import * as base from '../modules/base.js';
 import { arreter, ecoule, ecrireDuree, instant, repartir } from '../moteur/horloge.js';
+import { aExpliquer } from '../modules/gestes.js';
+import { conduirePages, ouvrirGeste, pagesGeste } from './expliquer.js';
 import { estRapide, profil, teinte, texteCadence, texteCran, texteDuree, texteEffort } from './commun.js';
 import { boutonDouleur, ouvrirDouleur } from './douleur.js';
 
@@ -14,7 +16,7 @@ const SIGNE_DE_VIE_MS = 5000;
 
 export default function conduireRameur({ racine, s, session, finir, aller, signaler }) {
   const { contenu } = s;
-  let battre = null, vie = null, rangMontre = null;
+  let battre = null, vie = null, rangMontre = null, explication = null;
   const c = () => session.seance.en_cours;
   const personnel = session.seance.cran;
   const cranDe = x => texteCran(x.cran, personnel, c().cran_max);
@@ -74,6 +76,14 @@ export default function conduireRameur({ racine, s, session, finir, aller, signa
   function dessiner(p) {
     const { segs, horloge, appuis } = c(), x = segs[p.rang], suivant = segs[p.rang + 1];
     const neuf = arrete() && p.rame_s === 0;
+    if (neuf && !c().explique && aExpliquer('rameur', { seances: s.journal.seances, reglage: s.explications, genre: 'rameur' })) {
+      if (explication) return explication();
+      explication = conduirePages({
+        pages: pagesGeste('rameur', 'Bien ramer'), texteFin: 'À toi', montrer: (...enfants) => racine.replaceChildren(el('div', { class: 'seance explique' }, ...enfants)),
+        fini: () => { explication = null; session.changer(y => { y.en_cours.explique = true; }); },
+      });
+      return;
+    }
     const milieu = Array.isArray(x.cadence) ? (x.cadence[0] + x.cadence[1]) / 2 : x.cadence;
     const pauser = () => session.changer(y => { y.en_cours.horloge = arreter(y.en_cours.horloge, Date.now()); });
     const relancer = () => { debloquer(); return session.changer(y => { y.en_cours.horloge = repartir(y.en_cours.horloge, Date.now()); }); };
@@ -90,7 +100,8 @@ export default function conduireRameur({ racine, s, session, finir, aller, signa
           milieu && !arrete() && el('div', { class: 'metronome', 'aria-hidden': 'true' }, el('i', { style: { 'animation-duration': `${60 / milieu}s` } })),
           el('p', { class: 'reglage' }, [cranDe(x), texteEffort(x.effort)].filter(Boolean).join(' · ')),
         ],
-        consigne && el('p', { class: 'reglage' }, consigne)),
+        consigne && el('p', { class: 'reglage' }, consigne),
+        neuf && bouton('Revoir le geste', () => ouvrirGeste('rameur', 'Bien ramer'), { classe: 'lien', 'data-action': 'geste' })),
       el('p', { class: 'ensuite' }, suivant ? ['ensuite : ', el('b', {}, phrase(suivant))] : 'dernier morceau'),
       profil(segs, p.rang),
       el('div', { class: 'bas' },

@@ -1,7 +1,8 @@
 // Textes et feuilles partagés par les écrans des repas.
 
 import { bouton, choix, compteur, el, feuille } from '../modules/elements.js';
-import { entreesDe, noterRepas, annulerRepas, propositions } from '../modules/table.js';
+import { entreesDe, noterRepas, annulerRepas, optionsDe } from '../modules/table.js';
+import { tuilePlat } from './tuile-plat.js';
 import { trouver } from '../moteur/energie.js';
 import { MOMENTS } from '../moteur/repas.js';
 import { aliment, autreQuantite, autreRecette, dehors, saute, TAILLES_DEHORS } from '../moteur/saisie.js';
@@ -94,14 +95,12 @@ export function feuilleSaisie(s, jour, repas, apres) {
   });
 }
 
-/** 3 à 5 repas à la place d'un autre. */
+/** Tous les plats possibles à un moment, en tuiles. `choisir(option)`. */
 export async function feuilleChanger(s, menu, moment, choisir) {
-  const liste = await propositions(s, menu, moment);
-  feuille('Changer', fermer => liste.length
-    ? el('ul', { class: 'autres' }, liste.map(p => el('li', {}, el('button', { type: 'button', class: 'autre', 'data-recette': p.recette, onclick: () => { fermer(); choisir(p); } },
-      el('span', {}, nomRepas(s.contenu, p)),
-      el('small', {}, [texteValeurs(p.valeurs, s.reglages), p.a_racheter.length ? `à racheter : ${p.a_racheter.map(l => nomAliment(s.contenu, l.aliment).toLowerCase()).join(', ')}` : 'rien à racheter'].filter(Boolean).join(' · ')))))) 
-    : el('p', {}, 'Aucune autre recette ne convient aujourd’hui.'));
+  const liste = await optionsDe(s, menu, moment);
+  feuille(`Choisir : ${NOMS_MOMENTS[moment].toLowerCase()}`, fermer => liste.length > 1
+    ? el('ul', { class: 'vignettes plats-tuiles' }, liste.map(o => el('li', {}, tuilePlat(s, o, () => { fermer(); if (!o.choisie) choisir(o); }))))
+    : el('p', {}, 'Aucune autre recette ne convient ce jour-là.'));
 }
 
 export const enOrdre = obj => MOMENTS.map(m => obj[m]).filter(Boolean);

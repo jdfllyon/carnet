@@ -2,6 +2,7 @@
 
 import { bouton, carte, el } from '../modules/elements.js';
 import { entreesDe, menuDuJour, noterRepas, situationRepas } from '../modules/table.js';
+import { assiette } from '../modules/assiette.js';
 import { MOMENTS } from '../moteur/repas.js';
 import { totalJour } from '../moteur/saisie.js';
 import { trouver } from '../moteur/energie.js';
@@ -26,10 +27,10 @@ export async function carteRepas(s, { apres, copie, changer }) {
     const note = notes[r.moment], montre = note ?? r;
     return el('li', { class: note ? 'note' : '', 'data-moment': r.moment },
       el('button', { type: 'button', class: 'ligne-repas', 'data-repas': r.moment, onclick: () => feuilleSaisie(s, s.jour, note ?? r, fini) },
-        el('span', { class: 'marque', 'aria-label': note ? 'noté' : 'à manger' }, note ? '✓' : '○'),
+        el('span', { class: 'marque', 'aria-label': note ? 'noté' : 'à manger' }, assiette(trouver(c, montre.recette)), note && el('i', {}, '✓')),
         el('span', {}, el('small', {}, NOMS_MOMENTS[r.moment]), el('strong', {}, nomRepas(c, montre)),
           el('small', {}, note ? texteValeurs(note.valeurs, s.reglages) : resume(c, ou(r))))),
-      !note && changer && bouton('Changer', () => feuilleChanger(s, menu, r.moment, p => changer(menu, p)), { classe: 'lien petit', 'data-changer': r.moment }));
+      !note && changer && bouton('Changer', () => feuilleChanger(s, menu, r.moment, changer), { classe: 'lien petit', 'data-changer': r.moment }));
   });
 
   return el('section', { class: 'carte repas' },

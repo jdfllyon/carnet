@@ -8,7 +8,8 @@ import { contenuActuel, importerContenu, recupererContenu } from '../modules/con
 import { choisirFichier } from '../modules/fichiers.js';
 import { formulaireMateriel } from './materiel.js';
 import { questionnaire } from './questions.js';
-import { messagesSecurite } from './securite.js';
+import { pagesSecurite } from './securite.js';
+import { demo } from '../modules/demo.js';
 
 const ERREURS = {
   sans_depot: 'Cette adresse n’est pas celle d’un site GitHub : utilise un fichier.', jeton_refuse: 'Le jeton est refusé.',
@@ -31,7 +32,7 @@ export default async function premier({ racine, aller, signaler }) {
       contenu = r.contenu;
       etapeRestauration();
     }, { classe: 'principal large', 'data-action': 'depot' });
-    page('Carnet',
+    page('Carnet', el('div', { class: 'scene' }, demo('pompes-sol')), el('p', { class: 'gros' }, 'Tes séances et tes repas, expliqués pas à pas.'),
       carte('Le contenu', el('p', {}, 'Il faut ton programme pour commencer : depuis ton dépôt privé, avec un jeton, ou depuis un fichier.'),
         jeton, chercher,
         choisirFichier('Choisir le fichier contenu.json', async texte => {
@@ -48,7 +49,7 @@ export default async function premier({ racine, aller, signaler }) {
 
   async function etapeRestauration() {
     const copiePresente = await copie.existe();
-    page('Tes données',
+    page('Bienvenue', el('div', { class: 'scene' }, demo('squat')),
       carte(copiePresente ? 'Une copie existe' : 'Restaurer', el('p', {}, 'Si tu as déjà utilisé Carnet, reprends tes données. Sinon, commence à neuf.'),
         copiePresente && bouton('Restaurer ma copie', async () => {
           const r = await copie.restaurer();
@@ -59,12 +60,15 @@ export default async function premier({ racine, aller, signaler }) {
           try { await base.importer(texte); } catch (e) { return signaler(e.message); }
           await apresRestauration();
         }, { nom: 'sauvegarde' }),
-        bouton('Commencer à neuf', etapeSecurite, { classe: copiePresente ? 'large' : 'principal large', 'data-action': 'neuf' })));
+        bouton('Commencer à neuf', () => etapeSecurite(), { classe: copiePresente ? 'large' : 'principal large', 'data-action': 'neuf' })));
   }
 
-  function etapeSecurite() {
-    page('Avant de commencer', el('p', {}, 'Lis ces signes. Le questionnaire vient juste après.'), ...messagesSecurite(contenu).flat(),
-      bouton('J’ai lu', etapeQuestionnaire, { classe: 'principal large', 'data-action': 'lu' }));
+  function etapeSecurite(n = 0) {
+    const pages = pagesSecurite(contenu), p = pages[n];
+    page(p.titre, el('div', { class: 'avancee', role: 'img', 'aria-label': `Page ${n + 1} sur ${pages.length}` }, pages.map((_, i) => el('i', { class: i <= n ? 'vu' : '' }))),
+      n === 0 && el('p', {}, 'Trois pages à lire une fois. Tu les retrouveras avec le bouton « Douleur vive » et dans les Réglages.'), ...p.messages,
+      bouton('J’ai lu', () => (n + 1 < pages.length ? etapeSecurite(n + 1) : etapeQuestionnaire()), { classe: 'principal large', 'data-action': 'lu', 'data-page': n }),
+      n > 0 && bouton('Page précédente', () => etapeSecurite(n - 1), { classe: 'lien' }));
   }
 
   function etapeQuestionnaire() {

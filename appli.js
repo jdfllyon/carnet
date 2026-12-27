@@ -1,6 +1,7 @@
 // Point d'entrée : navigation, messages, reprise de la copie en attente.
 
 import { el, bouton } from './modules/elements.js';
+import { icone } from './modules/icones.js';
 import { contenuActuel } from './modules/contenu.js';
 import * as base from './modules/base.js';
 import { installer } from './modules/maj.js';
@@ -8,16 +9,16 @@ import { aujourdhui, copie, copier } from './modules/carnet.js';
 import { taire } from './modules/alarme.js';
 
 const ECRANS = {   // plein : sans les onglets, pendant une séance
-  aujourdhui: { charger: () => import('./ecrans/aujourdhui.js'), onglet: 'Aujourd’hui' },
-  seances: { charger: () => import('./ecrans/seances.js'), onglet: 'Séances' },
-  repas: { charger: () => import('./ecrans/repas.js'), onglet: 'Repas' },
+  aujourdhui: { charger: () => import('./ecrans/aujourdhui.js'), onglet: 'Aujourd’hui', icone: 'jour' },
+  seances: { charger: () => import('./ecrans/seances.js'), onglet: 'Séances', icone: 'haltere' },
+  repas: { charger: () => import('./ecrans/repas.js'), onglet: 'Repas', icone: 'assiette' },
   recette: { charger: () => import('./ecrans/recette.js'), sous: 'repas' },
   recettes: { charger: () => import('./ecrans/recettes.js'), sous: 'repas' },
   annee: { charger: () => import('./ecrans/annee.js'), sous: 'repas' },
   stock: { charger: () => import('./ecrans/stock.js'), sous: 'repas' },
   courses: { charger: () => import('./ecrans/courses.js'), sous: 'repas' },
   placard: { charger: () => import('./ecrans/placard.js'), sous: 'repas' },
-  suivi: { charger: () => import('./ecrans/suivi.js'), onglet: 'Suivi' },
+  suivi: { charger: () => import('./ecrans/suivi.js'), onglet: 'Suivi', icone: 'courbe' },
   demain: { charger: () => import('./ecrans/demain.js'), sous: 'aujourdhui' },
   avant: { charger: () => import('./ecrans/avant.js'), plein: true },
   premier: { charger: () => import('./ecrans/premier.js'), plein: true },
@@ -26,6 +27,7 @@ const ECRANS = {   // plein : sans les onglets, pendant une séance
   questionnaire: { charger: () => import('./ecrans/refaire-questionnaire.js'), sous: 'aujourdhui' },
   historique: { charger: () => import('./ecrans/historique.js'), sous: 'seances' },
   exercices: { charger: () => import('./ecrans/exercices.js'), sous: 'seances' },
+  explication: { charger: () => import('./ecrans/explication.js'), sous: 'seances' },
   bibliotheque: { charger: () => import('./ecrans/bibliotheque.js'), sous: 'seances' },
   libre: { charger: () => import('./ecrans/libre.js'), sous: 'seances' },
   skiff: { charger: () => import('./ecrans/skiff.js'), sous: 'aujourdhui' },
@@ -51,7 +53,7 @@ function aller(chemin) {
 
 function dessinerOnglets(actif) {
   onglets.replaceChildren(...Object.entries(ECRANS).filter(([, e]) => e.onglet).map(([nom, e]) =>
-    el('a', { href: `#/${nom}`, 'aria-current': nom === actif && 'page' }, e.onglet)));
+    el('a', { href: `#/${nom}`, 'aria-current': nom === actif && 'page' }, icone(e.icone), e.onglet)));
 }
 
 async function montrer() {

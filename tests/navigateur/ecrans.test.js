@@ -34,7 +34,7 @@ test('réglages, fiches, bibliothèque, activité libre', options, async t => {
     await o.visible('[data-ex="pompes"]');
     await capture(o, 'exercices');
     await o.toucher('[data-ex="pompes"]');
-    await o.visible('.dessin svg');
+    await o.visible('.scene video[data-geste]');
     const niveau = () => o.nav.evaluer(() => document.querySelector('#ecran .titre').textContent);
     const avant = await niveau();
     await o.action('plus-dur');

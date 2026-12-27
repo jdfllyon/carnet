@@ -5,6 +5,7 @@ import * as base from '../modules/base.js';
 import { situationRepas } from '../modules/table.js';
 import { ajouterJours, ecrireJour, rangDansSemaine } from '../moteur/dates.js';
 import { listeCourses } from '../moteur/courses.js';
+import { choixAAcheter } from '../modules/table.js';
 import { semaineRepas } from '../moteur/repas.js';
 import { grammes, milliers } from './repas-commun.js';
 
@@ -21,6 +22,9 @@ export default async function courses({ racine, aller, signaler, suite: [demande
   const blocs = listeCourses(c, semaine, s.stock.filter(p => p.limite >= s.jour), s.placard, { besoins: s.besoins, reglages: s.moteur });
   const coches = new Set((await base.tout('courses')).filter(x => x.coche).map(x => x.id));
   const cle = a => `${semaine.lundi}_${a.aliment}`;
+  // les plats choisis à la main, hors du plan de la semaine
+  const plus = choixAAcheter(s, semaine.lundi).filter(a => !blocs.some(b => b.articles.some(x => x.aliment === a.aliment)));
+  if (plus.length) blocs.unshift({ id: 'choix', nom: 'Pour tes plats choisis', articles: plus.map(a => ({ aliment: a.aliment, nom: c.aliments[a.aliment].nom, achat_g: a.g, produits: [] })) });
   const texte = () => blocs.filter(b => b.articles.length).map(b => `${b.nom}\n${b.articles.map(a => `- ${a.nom} : ${texteAchat(a)}${a.a_verifier ? ' (présure à vérifier)' : ''}`).join('\n')}`).join('\n\n');
 
   const secours = el('textarea', { rows: 12, readonly: true, hidden: true, 'aria-label': 'Liste à copier' });

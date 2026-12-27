@@ -1,6 +1,9 @@
 // Muscu guidée : échauffement, tests éventuels, séries, repos, réserve, bilan.
 
-import { bouton, carte, chaque, choix, compteur, dessin, el, feuille } from '../modules/elements.js';
+import { bouton, carte, chaque, choix, compteur, el, feuille } from '../modules/elements.js';
+import { scene, vignette } from '../modules/demo.js';
+import { aExpliquer, EXPLICATIONS, gesteDe } from '../modules/gestes.js';
+import { icone } from '../modules/icones.js';
 import { evenement, proposition, situation } from '../modules/carnet.js';
 import { debloquer, programmer, taire } from '../modules/alarme.js';
 import { ajouterJours, ecrireJour } from '../moteur/dates.js';
@@ -11,7 +14,8 @@ import { echelle } from '../moteur/programme.js';
 import { enDebut, niveauxApresTest, positionsDe, preparer } from '../moteur/progression.js';
 import * as S from '../moteur/suivi.js';
 import { chargeProposee, reglageCharge } from './charge.js';
-import { nomChoix, nomExercice, nomSimple, texteDuree, texteReps } from './commun.js';
+import { majuscule, nomChoix, nomExercice, nomSimple, texteDuree, texteReps } from './commun.js';
+import { conduirePages, ouvrirGeste, pagesGeste, pagesMots } from './expliquer.js';
 import { boutonDouleur, ouvrirDouleur } from './douleur.js';
 
 const DECOMPTE_S = 5;
@@ -20,15 +24,38 @@ const RESSENTIS = [['moins', 'Moins que prévu'], ['prevu', 'Comme prévu'], ['p
 
 export default function conduireMuscu({ racine, s, session, finir, aller, signaler }) {
   const { contenu } = s;
-  let battre = null, tenue = null, bilan = null;
+  let battre = null, tenue = null, bilan = null, page = null;
   const c = () => session.seance.en_cours;
   const texteEtape = e => (e.mur ? 'contre un mur' : echelle(contenu.programme, e.ex)[e.position].texte);
 
   function poser(classe, ...enfants) {
     battre?.();
     battre = null;
+    if (classe !== 'explique') page = null;
     racine.replaceChildren(el('div', { class: `seance ${classe}` }, ...enfants));
   }
+  /** Sous la vidéo : la consigne à retenir, et l'explication complète. */
+  const legende = (geste, nom, note) => (geste ? el('div', { class: 'legende' }, el('p', { class: 'cle' }, EXPLICATIONS[geste].cle),
+    bouton([icone('question', 22), 'Explication'], () => ouvrirGeste(geste, nom, note), { classe: 'lien', 'data-action': 'explication' })) : null);
+
+  // ——— Mode explication : avant un geste encore neuf, une page à la fois ———
+  const vus = () => c().expliques ?? [];
+  const neuf = cle => !vus().includes(cle);
+  const vu = cle => session.changer(x => { x.en_cours.expliques = [...(x.en_cours.expliques ?? []), cle]; });
+  const inconnu = geste => neuf(geste) && aExpliquer(geste, { seances: s.journal.seances, reglage: s.explications });
+
+  /** `cle` : ce qui est expliqué. Un nouvel affichage garde la page où l'on en est. */
+  function expliquer(cle, pages, texteFin) {
+    if (page?.cle === cle) return page.dessiner();
+    page = { cle };
+    const derniere = session.seance.series.at(-1);
+    page.dessiner = conduirePages({
+      pages, texteFin, fini: () => { page = null; vu(cle); },
+      montrer: (...enfants) => { poser('explique', ...enfants); suivreRepos(); },
+      pied: () => c().repos_fin && c().phase === 'series' && barreRepos(derniere, { courte: true }),
+    });
+  }
+
   const rythmer = f => { f(); battre = chaque(200, f); };
 
   const douleur = exercices => boutonDouleur(() => ouvrirDouleur(contenu, {
@@ -41,6 +68,9 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
   function afficher() {
     if (bilan) return;
     const { phase } = c();
+    const e = phase === 'series' && !c().question && c().etapes[c().rang];
+    const geste = e && gesteDe(e.ex, e.position, e.mur);
+    if (geste && !tenue?.debut && inconnu(geste)) return expliquer(geste, pagesGeste(geste, e.nom, majuscule(texteEtape(e)) + '.'), 'À toi');
     if (phase === 'echauffement') echauffement();
     else if (phase === 'tests') tests();
     else if (phase === 'niveaux') niveaux();
@@ -51,19 +81,28 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
 
   // ——— Échauffement ———
   function echauffement() {
-    const { echauffement: liste, echauffement_fin: fin } = c();
-    const chrono = liste.find(x => x.duree_s);
-    const temps = el('p', { class: 'grand-temps' }, chrono && ecrireDuree(chrono.duree_s));
-    poser('',
-      el('h1', {}, 'Échauffement'),
-      temps,
-      el('ul', { class: 'places' }, liste.map(x => el('li', {}, el('span', {}, nomSimple(x.ex)),
-        el('small', {}, x.duree_s ? texteDuree(x.duree_s) : `${x.reps} fois${x.par === 'sens' ? ' dans chaque sens' : ''}`)))),
+    const { echauffement: liste, echauffement_fin: fin, etapes, repos_s } = c();
+    const premiere = etapes[0], muscuNeuve = !s.journal.seances.some(x => x.fin && x.genre === 'muscu');
+    if (premiere && neuf('mots') && s.explications !== 'jamais' && (muscuNeuve || s.explications === 'toujours')) {
+      return expliquer('mots', pagesMots({ geste: gesteDe(premiere.ex, premiere.position, premiere.mur) ?? 'squat', reps: etapes.find(e => !e.tenue)?.min, reserve: etapes.find(e => e.reserve)?.reserve, repos_s: premiere.repos_s ?? repos_s ?? 90 }), 'Compris');
+    }
+    const n = Math.min(c().echauffement_rang ?? 0, liste.length - 1), x = liste[n], dernier = n >= liste.length - 1;
+    const geste = gesteDe(x.ex);
+    const aller_a = m => session.changer(y => { y.en_cours.echauffement_rang = m; y.en_cours.echauffement_fin = null; });
+    const finirEchauffement = () => session.changer(y => {
+      y.en_cours.phase = y.en_cours.tests.length ? 'tests' : y.en_cours.etapes.length ? 'series' : 'bilan';
+    });
+    const temps = el('p', { class: 'grand-temps' }, x.duree_s ? ecrireDuree(x.duree_s) : `${x.reps} fois`);
+    poser('serie',
+      el('div', { class: 'avancee', role: 'img', 'aria-label': `Mouvement ${n + 1} sur ${liste.length}` }, liste.map((_, i) => el('i', { class: i <= n ? 'vu' : '' }))),
+      el('header', { class: 'tete-seance' }, el('p', { class: 'mot-cle' }, `Échauffement, ${n + 1} sur ${liste.length}`), el('h1', {}, nomSimple(x.ex))),
+      geste && el('div', { class: 'scene' }, scene(contenu, x.ex, 0, geste), legende(geste, nomSimple(x.ex))),
+      temps, x.par === 'sens' && el('p', { class: 'gros centre' }, 'dans chaque sens'),
       el('div', { class: 'bas' },
-        chrono && !fin && bouton('Lancer le chronomètre', () => { debloquer(); session.changer(x => { x.en_cours.echauffement_fin = Date.now() + chrono.duree_s * 1000; }); }, { 'data-action': 'chrono' }),
-        bouton('Échauffement fini', () => session.changer(x => {
-          x.en_cours.phase = x.en_cours.tests.length ? 'tests' : x.en_cours.etapes.length ? 'series' : 'bilan';
-        }), { classe: 'principal large', 'data-action': 'echauffement-fini' }),
+        x.duree_s && !fin && bouton('Lancer le chronomètre', () => { debloquer(); session.changer(y => { y.en_cours.echauffement_fin = Date.now() + x.duree_s * 1000; }); }, { classe: 'large', 'data-action': 'chrono' }),
+        dernier ? bouton('Échauffement fini', finirEchauffement, { classe: 'principal large', 'data-action': 'echauffement-fini' })
+          : [bouton('Mouvement suivant', () => aller_a(n + 1), { classe: 'principal large', 'data-action': 'echauffement-suivant' }),
+            bouton('Passer l’échauffement', finirEchauffement, { classe: 'lien', 'data-action': 'echauffement-fini' })],
         el('div', { class: 'rangee egale' }, bouton('Quitter', () => aller('aujourdhui')), douleur([]))));
     if (!fin) return taire();
     programmer([{ a: fin, son: 'fin' }]);
@@ -77,7 +116,6 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
     const derniere = session.seance.series.at(-1);
     if (tenue?.rang !== rang) tenue = null;
     const enTenue = !!tenue?.debut;
-    const reserve = e.tenue ? 'arrête avant que la position se dégrade' : `garde ${e.reserve} répétitions en réserve`;
 
     let reglage = null;
     if (e.charge && !enTenue) {
@@ -90,31 +128,38 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
       if (!valide) poserCharge(valeur);
     }
 
-    poser('',
+    const geste = gesteDe(e.ex, e.position, e.mur);
+    const faites = session.seance.series.filter(x => x.ex === e.ex);
+    poser(`serie${etat.repos_fin ? ' en-repos' : ''}`,
+      el('div', { class: 'avancee', role: 'img', 'aria-label': `Exercice ${exercices.indexOf(e.ex) + 1} sur ${exercices.length}` }, exercices.map((_, i) => el('i', { class: i <= exercices.indexOf(e.ex) ? 'vu' : '' }))),
       el('header', { class: 'tete-seance' },
         el('div', { class: 'ligne-titre' }, el('h1', {}, e.nom), el('span', { class: 'doux' }, `${exercices.indexOf(e.ex) + 1} / ${exercices.length}`)),
-        el('p', {}, texteEtape(e))),
-      !enTenue && el('div', { class: 'geste' }, dessin(contenu, e.ex, e.position), el('p', { class: 'doux' }, contenu.programme.exercices[e.ex].consigne)),
+        el('p', {}, majuscule(texteEtape(e)))),
+      !enTenue && etat.repos_fin && barreRepos(derniere),
+      !enTenue && el('div', { class: 'scene' }, scene(contenu, e.ex, e.position, geste), legende(geste, e.nom, majuscule(texteEtape(e)) + '.')),
+      !enTenue && !geste && el('p', { class: 'doux' }, contenu.programme.exercices[e.ex].consigne),
       reglage,
       el('div', { class: 'effort' },
-        el('p', { class: 'numero' }, `Série ${e.serie} sur ${e.sur}`, el('span', { class: 'doux' }, texteReps(e))),
+        !enTenue && el('div', { class: 'ronds', 'aria-hidden': 'true' }, Array.from({ length: e.sur }, (_, i) => el('i', { class: i + 1 < e.serie ? 'fait' : i + 1 === e.serie ? 'ici' : '' }, i + 1 < e.serie ? String(faites.find(x => x.serie === i + 1)?.fait ?? '–') : String(i + 1)))),
+        el('p', { class: 'numero' }, `Série ${e.serie} sur ${e.sur}`, el('strong', {}, `${texteReps(e)}${e.tenue ? '' : ' fois'}`)),
         e.tenue ? zoneTenue(e, rang) : [
-          compteur('Répétitions', etat.valeur, n => session.changer(x => { if (x.en_cours.rang === rang) x.en_cours.valeur = n; }, { montrer: false }), { classe: 'geant' }),
-          el('p', { class: 'doux centre' }, etat.avant[e.ex] && [`dernière fois : ${etat.avant[e.ex].join(', ')}`, el('br')], reserve),
+          el('p', { class: 'doux centre' }, `Arrête-toi quand il t’en reste ${e.reserve} en réserve.`),
+          el('p', { class: 'gros centre' }, 'Combien en as-tu fait ?'),
+          compteur('Répétitions faites', etat.valeur, n => session.changer(x => { if (x.en_cours.rang === rang) x.en_cours.valeur = n; }, { montrer: false }), { classe: 'geant' }),
+          etat.avant[e.ex] && el('p', { class: 'doux centre' }, `Dernière fois : ${etat.avant[e.ex].join(', ')}`),
           bouton('Série faite', () => { debloquer(); session.changer(x => S.valider(x, rang, x.en_cours.valeur, Date.now())); }, { classe: 'principal large', 'data-action': 'serie-faite' }),
         ]),
       !enTenue && el('div', { class: 'bas' },
-        etat.repos_fin && barreRepos(derniere),
         el('div', { class: 'rangee egale' }, bouton('Passer', () => ouvrirPasser(e, rang), { 'data-action': 'passer' }), douleur([e.ex, ...(derniere ? [derniere.ex] : [])]))));
     if (!enTenue) suivreRepos();
   }
 
-  function barreRepos(derniere) {
+  function barreRepos(derniere, { courte = false } = {}) {
     return el('div', { class: 'repos' },
       el('div', { class: 'jauge' }, el('i', {})),
       el('div', { class: 'ligne-repos' }, el('span', { class: 'mot' }, 'Repos'), el('strong', { class: 'temps' }),
         bouton('−15 s', () => session.changer(x => S.reglerRepos(x, -15)), { classe: 'petit' }), bouton('+15 s', () => session.changer(x => S.reglerRepos(x, 15)), { classe: 'petit', 'data-action': 'plus-15' })),
-      derniere && el('div', { class: 'charge' }, el('span', {}, `${nomExercice(contenu, derniere.ex)}, série ${derniere.serie}`),
+      derniere && !courte && el('div', { class: 'charge' }, el('span', {}, `${nomExercice(contenu, derniere.ex)}, série ${derniere.serie}`),
         compteur('Corriger la série précédente', derniere.fait, n => session.changer(x => S.corriger(x, n - x.series.at(-1).fait), { montrer: false }), { lire: n => (derniere.tenue ? `${n} s` : String(n)), classe: 'petit' })));
   }
 
@@ -122,7 +167,9 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
     const { repos_fin: fin, repos_s } = c();
     if (!fin) return taire();
     programmer([{ a: fin, son: 'bip' }]);
-    const barre = racine.querySelector('.repos'), temps = racine.querySelector('.repos .temps'), mot = racine.querySelector('.repos .mot'), jauge = racine.querySelector('.repos .jauge i');
+    const barre = racine.querySelector('.repos');
+    if (!barre) return;
+    const temps = racine.querySelector('.repos .temps'), mot = racine.querySelector('.repos .mot'), jauge = racine.querySelector('.repos .jauge i');
     rythmer(() => {
       const reste = (fin - Date.now()) / 1000;
       barre.classList.toggle('fini', reste <= 0);
@@ -243,16 +290,19 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
     x.en_cours = { ...x.en_cours, ...suivi, charges, avant: dernieres, niveaux: changes, phase: changes.length ? 'niveaux' : suivi.phase };
   });
 
+  const etapeTest = t => (t.type === 'pompes_sol' ? echelle(contenu.programme, 'pompes').findIndex(x => x.niveau === 2) : 1);
+  const gesteTest = t => gesteDe(t.ex, etapeTest(t));
   function tests() {
     const { tests: liste, resultats } = c();
     if (!resultats) {
       const { gainage_creux_position: position } = contenu.programme.tests;
       poser('', el('h1', {}, liste.length > 1 ? 'Les tests' : 'Un test'),
-        carte(null, el('ul', { class: 'places' }, liste.map(t => el('li', {}, el('span', {}, t.nom), el('small', {}, t.tenue ? 'tenir la position' : `s’arrêter à ${t.reserve} en réserve`)))),
-          liste.some(t => t.tenue) && el('p', { class: 'doux' }, `Gainage creux : ${position}`)),
+        el('p', { class: 'gros' }, `${liste.length > 1 ? 'Ils servent' : 'Il sert'} à régler le programme à ton niveau, et à voir tes progrès.`),
+        el('ul', { class: 'vignettes' }, liste.map(t => el('li', {}, gesteTest(t) ? bouton([vignette(gesteTest(t)), el('strong', {}, t.nom), el('small', {}, t.tenue ? 'tenir la position' : `s’arrêter à ${t.reserve} en réserve`)], () => ouvrirGeste(gesteTest(t), t.nom), { classe: 'tuile' }) : el('strong', {}, t.nom)))),
+        liste.some(t => t.tenue) && el('p', { class: 'doux' }, `Gainage creux : ${position}`),
         el('div', { class: 'bas' },
-          bouton('Faire les tests', () => session.changer(x => { x.en_cours.resultats = {}; x.en_cours.valeur_test = 0; }), { classe: 'principal large', 'data-action': 'tests' }),
-          el('div', { class: 'rangee egale' }, bouton('Plus tard', () => apresTests(null), { 'data-action': 'tests-plus-tard' }), bouton('Ne pas les faire', () => apresTests(null, true), { 'data-action': 'tests-refuses' })),
+          bouton(liste.length > 1 ? 'Faire les tests' : 'Faire le test', () => session.changer(x => { x.en_cours.resultats = {}; x.en_cours.valeur_test = 0; }), { classe: 'principal large', 'data-action': 'tests' }),
+          el('div', { class: 'rangee egale' }, bouton('Plus tard', () => apresTests(null), { 'data-action': 'tests-plus-tard' }), bouton(liste.length > 1 ? 'Ne pas les faire' : 'Ne pas le faire', () => apresTests(null, true), { 'data-action': 'tests-refuses' })),
           douleur([])));
       return;
     }
@@ -260,10 +310,10 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
     const noter = v => (liste.filter(x => !(x.type in resultats)).length > 1
       ? session.changer(x => { x.en_cours.resultats[t.type] = v; x.en_cours.valeur_test = 0; })
       : apresTests({ ...resultats, [t.type]: v }));
-    const etape = t.type === 'pompes_sol' ? echelle(contenu.programme, 'pompes').findIndex(x => x.niveau === 2) : 1;
-    const enTenue = !!tenue?.debut;
-    poser('', el('header', { class: 'tete-seance' }, el('h1', {}, `Test : ${t.nom.toLowerCase()}`), el('p', {}, t.tenue ? contenu.programme.tests.gainage_creux_position : t.ex === 'pompes' ? `Au sol. Arrête-toi quand il t’en reste ${t.reserve}, jamais au maximum.` : `Arrête-toi quand il t’en reste ${t.reserve}.`)),
-      !enTenue && dessin(contenu, t.ex, etape),
+    const enTenue = !!tenue?.debut, geste = gesteTest(t);
+    if (!enTenue && inconnu(geste)) return expliquer(geste, pagesGeste(geste, t.nom), 'Au test');
+    poser('serie', el('header', { class: 'tete-seance' }, el('h1', {}, `Test : ${t.nom.toLowerCase()}`), el('p', {}, t.tenue ? contenu.programme.tests.gainage_creux_position : t.ex === 'pompes' ? `Au sol. Arrête-toi quand il t’en reste ${t.reserve}, jamais au maximum.` : `Arrête-toi quand il t’en reste ${t.reserve}.`)),
+      !enTenue && el('div', { class: 'scene' }, scene(contenu, t.ex, etapeTest(t), geste), legende(geste, t.nom)),
       el('div', { class: 'effort' }, !t.tenue ? [
         compteur('Répétitions', c().valeur_test, n => session.changer(x => { x.en_cours.valeur_test = n; }, { montrer: false }), { classe: 'geant' }),
         bouton('Test fini', () => noter(c().valeur_test), { classe: 'principal large', 'data-action': 'test-fini' }),
