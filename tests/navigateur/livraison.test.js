@@ -100,7 +100,7 @@ test('sauvegarder, tout effacer, restaurer à l’identique ; supprimer une séa
     await o.action('confirmer');
     await o.nav.attendre(async () => (await (await import('/modules/base.js')).reglage('elastiques')).length === 2);
     assert.deepEqual(await sauvegarde(o), avant);
-    assert.deepEqual((await o.erreurs()).filter(e => e !== 'Données restaurées.\nCompris'), []);
+    assert.deepEqual((await o.erreurs()).filter(e => !/^Données restaurées\.\s+Compris$/.test(e)), []);
   });
 
   await t.test('historique : supprimer la dernière muscu', async () => {
