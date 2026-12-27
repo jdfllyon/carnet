@@ -1,6 +1,6 @@
 // Tout est gardé sur le téléphone. Chaque version a son cache ; la page choisit quand en changer.
 
-const VERSION = '57353294f3';
+const VERSION = '5ec558087e';
 const FICHIERS = ["./","appli.js","biblio/dexie.min.mjs","ecrans/aujourdhui.js","ecrans/avant.js","ecrans/bibliotheque.js","ecrans/changer.js","ecrans/charge.js","ecrans/commun.js","ecrans/demain.js","ecrans/douleur.js","ecrans/exercices.js","ecrans/historique.js","ecrans/libre.js","ecrans/materiel.js","ecrans/premier.js","ecrans/questions.js","ecrans/refaire-questionnaire.js","ecrans/reglages.js","ecrans/seance-cindy.js","ecrans/seance-muscu.js","ecrans/seance-rameur.js","ecrans/seance.js","ecrans/seances.js","ecrans/securite.js","icones/icone-192.png","icones/icone-512.png","icones/icone-masquable-512.png","index.html","manifest.webmanifest","modules/alarme.js","modules/base.js","modules/carnet.js","modules/contenu.js","modules/copie.js","modules/ecran.js","modules/elements.js","modules/fichiers.js","modules/github.js","modules/maj.js","moteur/cindy.js","moteur/dates.js","moteur/deroule.js","moteur/etat.js","moteur/file.js","moteur/horloge.js","moteur/muscu.js","moteur/programme.js","moteur/progression.js","moteur/rameur.js","moteur/suivi.js","polices/fraunces.woff2","polices/inter.woff2","style.css"];
 const META = 'carnet-meta';
 const POINTEUR = './actuelle';
@@ -19,9 +19,10 @@ async function installer() {
   await self.skipWaiting();
 }
 
+// L'adresse github.io est commune à tous les sites du compte : seuls les caches de Carnet s'effacent.
 async function adopter() {
   await pointer(VERSION);
-  for (const nom of await caches.keys()) if (nom !== META && nom !== cacheDe(VERSION)) await caches.delete(nom);
+  for (const nom of await caches.keys()) if (nom.startsWith('carnet-') && nom !== META && nom !== cacheDe(VERSION)) await caches.delete(nom);
 }
 
 async function servir(demande) {

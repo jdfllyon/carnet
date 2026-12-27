@@ -79,6 +79,17 @@ describe('le journal', () => {
     const e = etat([muscu(j(0), 'A', { heure: '23:40:00', fin: `${j(1)}T00:20:00` })], j(1));
     assert.equal(e.derniereMuscu, j(0));
   });
+  test('deux événements de la même seconde se rejouent dans l’ordre des gestes', () => {
+    const a = { id: 'z', jour: j(0), heure: '08:00:00', instant: Date.parse(`${j(0)}T08:00:00`) + 100, type: 'blocage', ex: 'pompes' };
+    const b = { id: 'a', jour: j(0), heure: '08:00:00', instant: a.instant + 300, type: 'deblocage', ex: 'pompes' };
+    for (const evts of [[a, b], [b, a]]) assert.equal(etat([], j(0), evts).exercices.pompes.bloque, false);
+  });
+  test('à l’heure d’hiver, l’heure répétée ne renverse pas l’ordre', () => {
+    const t = Date.UTC(2027, 9, 31, 0, 50);
+    const a = { id: 'a', jour: '2027-10-31', heure: '02:50:00', instant: t, type: 'blocage', ex: 'pompes' };
+    const b = { id: 'b', jour: '2027-10-31', heure: '02:10:00', instant: t + 1200000, type: 'deblocage', ex: 'pompes' };
+    assert.equal(etat([], '2027-10-31', [a, b]).exercices.pompes.bloque, false);
+  });
   test('enregistrer et avancer ne modifient pas l’état reçu', () => {
     const e = etatInitial(), copie = structuredClone(e);
     enregistrer(contenu, e, muscu(j(0), 'A'));
@@ -129,6 +140,10 @@ describe('retour après un arrêt', () => {
     assert.deepEqual([e.suivant, e.reprise, e.questionnaire, e.testMuscuDu, e.historique.length], [1, null, null, 'depart', 6]);
     assert.equal(etat(semainesFaites(6), j(38 + 92), [q]).questionnaire.ouvert, true);
   });
+  test('un exercice bloqué le reste, même après plus de trois mois', () => {
+    const e = etat(semainesFaites(6), j(38 + 100), [{ id: 'b', jour: j(38), heure: '20:00:00', type: 'blocage', ex: 'fentes' }]);
+    assert.deepEqual([e.suivant, e.exercices.fentes.bloque, e.exercices.fentes.position, e.exercices.pompes], [1, true, 0, undefined]);
+  });
   test('une semaine interrompue reprend depuis son début, une semaine finie laisse place à la suivante', () => {
     const debut = 38 + 20;
     const reprise = [muscu(j(debut), 'A'), muscu(j(debut + 2), 'B'), muscu(j(debut + 7), 'A'), muscu(j(debut + 9), 'B')];
@@ -174,6 +189,11 @@ describe('après la semaine 13', () => {
   test('Cindy choisie après coup : une nouvelle semaine peut s’ouvrir aussitôt', () => {
     const e = fini(10, suite(j(91)));
     assert.deepEqual([e.mode, peutOuvrir(e, j(91))], ['cindy', true]);
+  });
+  test('choisir la suite déjà en cours ne touche pas à la semaine', () => {
+    const seances = [...semainesFaites(12), muscu(j(84), 'A', pompes(12)), muscu(j(87), 'B'), muscu(j(91), 'A')];
+    const e = etat(seances, j(92), [{ id: 's', jour: j(92), heure: '20:00:00', type: 'suite', mode: 'entretien' }]);
+    assert.deepEqual([e.mode, e.semaine?.ouverte], ['entretien', j(91)]);
   });
 });
 

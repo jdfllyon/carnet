@@ -7,7 +7,10 @@ import { imposerRameur } from '../moteur/rameur.js';
 
 const GENRES = { endurance: 'Endurance', fractionne_court: 'Fractionné court', fractionne_long: 'Fractionné long' };
 
-export const semaineCourante = (etat, p) => p.semaine ?? { mode: etat.mode, numero: etat.suivant - 1 || 1, places: [] };
+/** Entre deux semaines : celle qui vient de finir, ou la reprise qui attend. */
+export const semaineCourante = (etat, p) => p.semaine ?? (etat.reprise
+  ? { mode: 'reprise', numero: etat.reprise.base, rang: etat.reprise.rang, genre: etat.reprise.genre, places: [] }
+  : { mode: etat.mode, numero: etat.suivant - 1 || 1, places: [] });
 
 export default async function bibliotheque({ racine, aller, rafraichir }) {
   const s = await situation();

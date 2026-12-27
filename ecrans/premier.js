@@ -12,7 +12,7 @@ import { messagesSecurite } from './securite.js';
 
 const ERREURS = {
   sans_depot: 'Cette adresse n’est pas celle d’un site GitHub : utilise un fichier.', jeton_refuse: 'Le jeton est refusé.',
-  hors_ligne: 'Pas de réseau.', aucun_contenu: 'Le dépôt ne contient pas encore de contenu.',
+  hors_ligne: 'Pas de réseau.', sans_jeton: 'Colle d’abord ton jeton.', aucun_contenu: 'Contenu introuvable : vérifie que le jeton donne accès au dépôt carnet-donnees.',
 };
 
 export default async function premier({ racine, aller, signaler }) {

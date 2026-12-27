@@ -47,11 +47,20 @@ function plafond({ programme }, etat, jour) {
   return Math.max(MINIMUM_S, Math.floor(haut / PAS_S) * PAS_S);
 }
 
+const numeroDe = semaine => (['programme', 'reprise'].includes(semaine.mode) && semaine.numero ? semaine.numero : Infinity);
+const estAbsent = (etat, jour) => etat.rameur.seances.length > 0 && ecartJours(etat.rameur.seances.at(-1).jour, jour) >= FENETRE_JOURS;
+
+/** Gêne au dos aux dernières séances notées. */
+function dosSensible({ programme: { rameur: { dos } } }, etat) {
+  const notes = etat.rameur.seances.filter(s => s.dos != null).slice(-dos.seances);
+  return notes.length === dos.seances && notes.every(s => s.dos >= dos.gene);
+}
+
 /** La séance à découvrir, sinon la plus ancienne ; null si aucune ne convient. */
 function choisirModele(contenu, etat, genre, semaine, jour) {
   const { avis } = etat.rameur;
   const faites = etat.rameur.seances.filter(s => s.valide);
-  const numero = ['programme', 'reprise'].includes(semaine.mode) && semaine.numero ? semaine.numero : Infinity;
+  const numero = numeroDe(semaine);
   const teste = etat.tests.some(t => t.type === 'rameur_10min_m');
   const possibles = contenu.rameur.ordre[genre].map(id => fiche(contenu, id)).filter(s =>
     avis[s.id] !== 'eviter' && (s.des_semaine ?? 1) <= numero && (!s.avec_test || teste) && s.famille !== faites.at(-1)?.famille);
@@ -70,7 +79,7 @@ const nomDe = (s, T) => {
 /** Quelle séance de rameur pour cette place ; null si le temps manque. */
 export function choisirRameur(contenu, etat, { place = 'endurance', semaine, minutes = null, jour }) {
   const { programme, rameur } = contenu, R = programme.rameur;
-  const { seances, faites } = etat.rameur;
+  const { faites } = etat.rameur;
   const tient = s => minutes == null || s <= minutes * 60;
   const choix = (s, duree_s, reste = {}) => ({
     modele: s.id, nom: nomDe(s, duree_s), famille: s.famille, duree_s, place,
@@ -80,15 +89,14 @@ export function choisirRameur(contenu, etat, { place = 'endurance', semaine, min
   const endurance = (duree_s, reste) =>
     duree_s && choix(choisirModele(contenu, etat, 'endurance', semaine, jour) ?? fiche(contenu, 'E7'), duree_s, reste);
 
-  const notes = seances.filter(s => s.dos != null).slice(-R.dos.seances);
-  if (notes.length === R.dos.seances && notes.every(s => s.dos >= R.dos.gene)) {
+  if (dosSensible(contenu, etat)) {
     return tient(MINIMUM_S) ? choix(fiche(contenu, rameur.technique_courte), MINIMUM_S, { ecart_cran: R.dos.cran, raison: 'dos sensible les deux dernières fois' }) : null;
   }
 
   const enReprise = semaine.mode === 'reprise';
   const max = plafond(contenu, etat, jour);
   const prevue = enReprise ? arrondir(dureeSemaine(contenu, semaine) * programme.reprise.deux_semaines.rameur_facteur) : dureeSemaine(contenu, semaine);
-  const absent = seances.length > 0 && ecartJours(seances.at(-1).jour, jour) >= FENETRE_JOURS;
+  const absent = estAbsent(etat, jour);
 
   const du = etat.semaine ? etat.rameur.testDu : testsDus(contenu, etat, semaine, jour).rameur;
   const dureeTest = Math.max(prevue, programme.entretien.rameur_min[1] * 60);   // toujours un retour au calme
@@ -130,17 +138,28 @@ const dureeFractionne = (contenu, s, semaine) => dureeRamee(s.bloc) + (semaine.m
 export function imposerRameur(contenu, etat, { modele, semaine, minutes = null, jour }) {
   const s = fiche(contenu, modele);
   if (s.avec_test && !etat.tests.some(t => t.type === 'rameur_10min_m')) return { impossible: 'après un test de 10 minutes' };
+  if ((s.des_semaine ?? 1) > numeroDe(semaine)) return { impossible: `à partir de la semaine ${s.des_semaine}` };
   const tient = d => minutes == null || d <= minutes * 60;
   const endurance = s.genre === 'endurance';
+  const enReprise = semaine.mode === 'reprise', dos = dosSensible(contenu, etat), absent = estAbsent(etat, jour);
+  if (!endurance) {
+    if (etat.rameur.faites < contenu.rameur.premieres.length) return { impossible: 'après les quatre premières séances' };
+    if (enReprise) return { impossible: 'pas de fractionné pendant la reprise' };
+    if (dos) return { impossible: 'dos sensible les deux dernières fois' };
+    if (estAllegee(contenu, etat, jour)) return { impossible: 'pas de fractionné avant la prochaine muscu' };
+  }
+  const { reprise, rameur: R } = contenu.programme;
   const max = plafond(contenu, etat, jour);
+  const prevue = dureeSemaine(contenu, semaine) * (enReprise ? reprise.deux_semaines.rameur_facteur : 1);
   const duree_s = endurance
-    ? [Math.min(arrondir(dureeSemaine(contenu, semaine)), max), ...COURTES_S].find(tient)
+    ? [Math.min(arrondir(prevue), max), ...COURTES_S].find(tient)
     : dureeFractionne(contenu, s, semaine);
   if (!duree_s || !tient(duree_s)) return { impossible: 'pas assez de temps' };
   if (!endurance && duree_s > max) return { impossible: 'trop long après les dernières séances' };
   return {
     modele: s.id, nom: nomDe(s, duree_s), famille: s.famille, duree_s, place: endurance ? 'endurance' : 'fractionne',
-    premiere: null, test: false, facile: false, ecart_cran: 0, raison: null,
+    premiere: null, test: false, facile: enReprise || absent, ecart_cran: enReprise || absent || dos ? R.dos.cran : 0,
+    raison: enReprise ? 'semaine de reprise' : absent ? 'pas de rameur depuis 4 semaines' : dos ? 'dos sensible les deux dernières fois' : null,
   };
 }
 

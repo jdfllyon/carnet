@@ -10,8 +10,8 @@ import { formulaireMateriel } from './materiel.js';
 
 const ETATS = {
   jamais: 'Jamais copiée.', ok: 'À jour.', hors_ligne: 'Elle attend le réseau.', jeton_refuse: 'Jeton refusé : à renouveler.',
-  copie_existante: 'Une copie existe déjà dans le dépôt, plus ancienne que ce téléphone.', sans_jeton: 'Il manque le jeton.',
-  sans_depot: 'Pas de dépôt à cette adresse.', aucune_copie: 'Aucune copie dans le dépôt.', erreur: 'La dernière copie a échoué.',
+  copie_existante: 'Une autre copie est déjà dans le dépôt : restaure-la, ou remplace-la.', sans_jeton: 'Il manque le jeton.',
+  sans_depot: 'Pas de dépôt à cette adresse.', aucune_copie: 'Aucune copie dans le dépôt.', aucun_contenu: 'Contenu introuvable : vérifie que le jeton donne accès au dépôt carnet-donnees.', erreur: 'La dernière copie a échoué.',
 };
 const mo = o => `${(o / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`;
 

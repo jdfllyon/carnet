@@ -43,7 +43,7 @@ test('premier lancement : contenu, sécurité, questionnaire, matériel', option
 
   const evenements = await o.table('evenements');
   assert.deepEqual(evenements.map(e => [e.type, e.resultat]), [['questionnaire', 'non']]);
-  assert.deepEqual(Object.keys(evenements[0]).sort(), ['heure', 'id', 'jour', 'modifie', 'resultat', 'type'], 'aucune réponse gardée');
+  assert.deepEqual(Object.keys(evenements[0]).sort(), ['heure', 'id', 'instant', 'jour', 'modifie', 'resultat', 'type'], 'aucune réponse gardée');
   assert.equal((await o.table('reglages')).find(r => r.id === 'materiel').valeur.barre, true);
   assert.deepEqual(await o.erreurs(), []);
 });
@@ -144,8 +144,11 @@ test('une mise à jour ne s’installe pas pendant une séance', options, async 
   assert.equal(await o.nav.evaluer(() => document.title), 'Carnet', 'toujours l’ancienne, même après l’arrêt de l’app');
   assert.equal(await version(), premiere);
 
+  // d'autres sites peuvent partager l'adresse et ses caches : on n'y touche pas
+  await o.nav.evaluer(async () => { await caches.open('autre-site'); });
   await o.action('terminer-ici');
   await o.aller('seances');
   await o.nav.attendre(() => document.title === 'Carnet neuf', { delai: 15000 });
   assert.equal(await version(), 'essai-2');
+  assert.deepEqual((await o.nav.evaluer(() => caches.keys())).sort(), ['autre-site', 'carnet-essai-2', 'carnet-meta']);
 });

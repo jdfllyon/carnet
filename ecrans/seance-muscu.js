@@ -288,7 +288,7 @@ export default function conduireMuscu({ racine, s, session, finir, aller, signal
       const faits = x.series.filter(y => y.ex === ex).map(y => y.fait);
       return avant[ex] && faits.length >= avant[ex].length && faits.reduce((a, b) => a + b, 0) > avant[ex].reduce((a, b) => a + b, 0);
     });
-    const duree = Math.max(1, Math.round((Date.now() - Date.parse(x.debut)) / 60000));
+    const duree = Math.max(1, Math.round((Date.now() - (x.instant ?? Date.parse(x.debut))) / 60000));
     try {
       const gardee = await finir(null);
       const jour = await situation(), suite = proposition(jour);

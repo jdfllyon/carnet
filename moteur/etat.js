@@ -109,8 +109,11 @@ function traiterArret(contenu, e, jour) {
 
   if (genre === 'totale') {
     const { historique, tests, rameur: { avis }, arret, cindy } = e;
+    const bloques = Object.keys(e.exercices).filter(ex => e.exercices[ex].bloque);
     Object.assign(e, etatInitial(), { historique, tests, arret, cindy });
     e.rameur.avis = avis;
+    // un exercice bloqué ne revient que si l'utilisateur le débloque
+    for (const ex of bloques) exercice(e, ex).bloque = true;
     return;
   }
   const commence = numeroCommence(e);
@@ -201,6 +204,7 @@ const effets = {
   intense: (c, e) => { e.intenseVu = true; },
   suite: (c, e, v) => {
     if (e.mode === 'programme') { e.cindyChoisie = v.mode === 'cindy'; return; }
+    if (v.mode === e.mode) return;
     e.semaine = null;
     e.derniereOuverture = null;
     changerMode(c, e, v.mode);
@@ -223,11 +227,13 @@ export const avancer = surCopie(faireAvancer);
 export const enregistrer = surCopie(noter);
 export const appliquer = surCopie(faireEffet);
 
-const cle = x => `${x.jour} ${x.heure ?? ''}`;
+// `instant` (en ms) départage deux gestes de la même seconde et l'heure répétée du passage à l'heure d'hiver.
+const instantDe = x => x.instant ?? Date.parse(`${x.jour}T${x.heure ?? '00:00:00'}`);
+export const dansLOrdre = (a, b) => instantDe(a) - instantDe(b);
 
 /** État au jour donné, à partir de tout le journal. Les séances en cours ne comptent pas encore. */
 export function rejouer(contenu, { seances = [], evenements = [] }, jour) {
-  const fil = [...seances.filter(s => s.fin), ...evenements].sort((a, b) => cle(a).localeCompare(cle(b)));
+  const fil = [...seances.filter(s => s.fin), ...evenements].sort(dansLOrdre);
   const e = etatInitial();
   for (const x of fil) (x.genre ? noter : faireEffet)(contenu, e, x);
   if (jour) faireAvancer(contenu, e, jour);

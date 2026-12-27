@@ -4,6 +4,7 @@ import { bouton, carte, choix, compteur, el } from '../modules/elements.js';
 import * as base from '../modules/base.js';
 import { copier, situation } from '../modules/carnet.js';
 import { limiteCourse } from '../moteur/file.js';
+import { jourLocal } from '../moteur/dates.js';
 import { dateLocale, heureLocale } from '../moteur/horloge.js';
 
 export default async function libre({ racine, aller, signaler }) {
@@ -27,7 +28,7 @@ export default async function libre({ racine, aller, signaler }) {
     const t = Date.now(), debut = t - minutes * 60000;
     try {
       await base.ecrire('seances', {
-        jour: s.jour, heure: heureLocale(t), debut: dateLocale(debut), fin: dateLocale(t), genre: 'libre', place: null, activite,
+        jour: jourLocal(new Date(debut)), heure: heureLocale(debut), instant: debut, debut: dateLocale(debut), fin: dateLocale(t), genre: 'libre', place: null, activite,
         duree_s: minutes * 60, ...(distance ? { distance_m: distance } : {}), ...(remplace ? { remplace_endurance: true } : {}),
       });
     } catch (e) { return signaler(`Pas enregistré : ${e.message}`); }

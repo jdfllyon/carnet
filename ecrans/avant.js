@@ -2,7 +2,7 @@
 
 import { bouton, carte, choix, el } from '../modules/elements.js';
 import * as base from '../modules/base.js';
-import { evenement, minutesDe, nouvelleSeance, proposition, situation } from '../modules/carnet.js';
+import { arretAExpliquer, aujourdhui, evenement, minutesDe, nouvelleSeance, proposition, situation } from '../modules/carnet.js';
 import { debloquer } from '../modules/alarme.js';
 import { construireCindy } from '../moteur/cindy.js';
 import { arretee } from '../moteur/horloge.js';
@@ -19,10 +19,11 @@ const REPONSES = {
   suite: [['legeres', 'Rien, ou légères'], ['genantes', 'Gênantes'], ['fortes', 'Fortes, mouvement réduit']],
 };
 
-export default async function avant({ racine, aller, signaler, suite: [place, modele] }) {
+export default async function avant({ racine, aller, signaler, suite: [place, modele], rafraichir }) {
   let s = await situation();
-  const minutes = minutesDe(s.journee);
-  const p = proposition(s, minutes, place);
+  let minutes = minutesDe(s.journee), p = proposition(s, minutes, place);
+  // Séance choisie malgré un temps prévu trop court : c'est ce choix qui compte.
+  if (!modele && p.choix?.place !== place) { minutes = null; p = proposition(s, null, place); }
   const { contenu, etat, jour } = s;
   let c = p.choix, { semaine } = p;
   if (modele && !p.ferme) {   // séance prise dans la bibliothèque, à la place de la prévue
@@ -31,13 +32,14 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
     const intense = contenu.rameur.seances.find(y => y.id === modele)?.genre !== 'endurance';
     c = x.impossible ? null : { genre: 'rameur', ...x, avertir_intense: intense && !etat.intenseVu };
   }
-  if (s.enCours || p.ferme || !c || c.place !== place) { aller('aujourdhui'); return; }
+  if (s.enCours || p.ferme || arretAExpliquer(etat) || !c || c.place !== place) { aller('aujourdhui'); return; }
 
   const entete = () => el('header', { class: 'entete' },
     bouton('Retour', () => aller('aujourdhui'), { classe: 'lien' }), el('h1', {}, nomChoix(c)), el('p', { class: 'doux' }, majuscule(nomSemaine(semaine))));
   let parti = false;
   const partir = async f => {
     if (parti) return;
+    if (aujourdhui() !== jour) return rafraichir();   // écran resté ouvert depuis la veille : les réponses ne valent plus
     parti = true;
     debloquer();
     try {

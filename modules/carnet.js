@@ -13,6 +13,16 @@ export const copie = creerCopie({ fetch: (...a) => fetch(...a), base, adresse: l
 
 export const aujourdhui = () => jourLocal(new Date(Date.now()));
 
+/** Les noms des élastiques, du plus léger au plus fort. Il en faut toujours un pour régler une charge. */
+export async function nomsElastiques() {
+  const noms = await base.reglage('elastiques');
+  return noms?.length ? noms : ['léger', 'moyen', 'fort'];
+}
+
+/** Après plus de 14 jours sans muscu, il faut dire si une blessure ou une maladie en est la cause. */
+export const arretAExpliquer = ({ arret, arretVu, questionnaire, derniereMuscu }) =>
+  !!arret && !!questionnaire && arretVu !== arret.depuis && derniereMuscu === arret.depuis;
+
 /** Tout ce qu'il faut pour dessiner un écran, à un jour donné. */
 export async function situation(jour = aujourdhui()) {
   const contenu = await contenuActuel();
@@ -22,7 +32,7 @@ export async function situation(jour = aujourdhui()) {
   return {
     contenu, journal, materiel, jour, journee,
     etat: rejouer(contenu, journal, jour),
-    elastiques: await base.reglage('elastiques') ?? ['léger', 'moyen', 'fort'],
+    elastiques: await nomsElastiques(),
     enCours: journal.seances.find(s => !s.fin) ?? null,
     faites: journal.seances.filter(s => s.fin && s.jour === jour),
   };
@@ -39,12 +49,12 @@ export function proposition(s, minutes = minutesDe(s.journee), place = s.journee
 
 export function evenement(type, champs = {}) {
   const t = Date.now();
-  return base.ecrire('evenements', { jour: jourLocal(new Date(t)), heure: heureLocale(t), type, ...champs });
+  return base.ecrire('evenements', { jour: jourLocal(new Date(t)), heure: heureLocale(t), instant: t, type, ...champs });
 }
 
 export function nouvelleSeance(champs) {
   const t = Date.now();
-  return base.ecrire('seances', { jour: jourLocal(new Date(t)), heure: heureLocale(t), debut: dateLocale(t), ...champs, en_cours: { ...champs.en_cours, vu: t } });
+  return base.ecrire('seances', { jour: jourLocal(new Date(t)), heure: heureLocale(t), instant: t, debut: dateLocale(t), ...champs, en_cours: { ...champs.en_cours, vu: t } });
 }
 
 export async function terminer(seance, maintenant = Date.now()) {
@@ -59,17 +69,19 @@ export async function copier(signaler) {
   try {
     const r = await copie.envoyer();
     if (r.etat === 'jeton_refuse') signaler('Séance enregistrée sur le téléphone. La copie est refusée : le jeton GitHub est à renouveler.');
+    else if (r.etat === 'copie_existante') signaler('Séance enregistrée sur le téléphone. Une autre copie est dans le dépôt : dans les Réglages, choisis de la restaurer ou de la remplacer.');
     else if (r.etat === 'erreur') signaler(`Séance enregistrée sur le téléphone. La copie a échoué : ${r.message}`);
   } catch (e) { signaler(`La copie a échoué : ${e.message}`); }
 }
 
 /** Séance en cours : chaque geste passe par `changer`, qui enregistre avant de montrer. */
 export function suivre(seance, { afficher, signaler }) {
-  let file = Promise.resolve();
+  let file = Promise.resolve(), close = false;
   const session = {
     seance,
     changer(f, { montrer = true } = {}) {
       const tache = file.then(async () => {
+        if (close) return;   // un geste tardif ne rouvre pas une séance finie
         const suivante = structuredClone(session.seance);
         if (f(suivante) === false) return;
         if (suivante.en_cours) suivante.en_cours.vu = Date.now();
@@ -81,7 +93,8 @@ export function suivre(seance, { afficher, signaler }) {
     },
     async finir() {
       await file;
-      return terminer(session.seance);
+      close = true;
+      try { return await terminer(session.seance); } catch (e) { close = false; throw e; }
     },
   };
   return session;

@@ -380,5 +380,24 @@ describe('séance choisie dans la bibliothèque', () => {
     const avecTest = contenu.rameur.seances.find(s => s.avec_test);
     if (avecTest) assert.match(imposer(etat(), avecTest.id).impossible, /test/);
   });
+  test('aucun fractionné quand le programme n’en veut pas', () => {
+    const refus = (e, options) => imposer(e, 'C1', options).impossible;
+    const longue = (jour, reste = {}) => [jour, 'E7', 'coupures', { duree_s: 2700, ...reste }];
+    assert.equal(refus(etatAvec([longue('2027-03-08')])), undefined);
+    assert.match(refus(etatAvec([longue('2027-03-08')], { sem: semaine(3) })), /semaine 5/);
+    assert.match(refus(etatAvec([longue('2027-03-08')], { faites: 2 })), /premières/);
+    assert.match(refus(etatAvec([longue('2027-03-06', { dos: 4 }), longue('2027-03-08', { dos: 3 })])), /dos/);
+    assert.match(refus(etatAvec([longue('2027-03-08')], { sem: semaine(6, { mode: 'reprise', rang: 1, genre: 'courte' }) })), /reprise/);
+    assert.match(refus(etatAvec([longue('2027-03-08')], { derniereMuscu: '2027-02-28' })), /muscu/);
+    assert.match(imposer(etatAvec([longue('2027-03-08')], { sem: semaine(3) }), 'E13').impossible, /semaine 5/);
+  });
+  test('endurance choisie : facile pendant une reprise ou après 28 jours, cran plus bas si le dos est sensible', () => {
+    const reprise = imposer(etatAvec([recent()], { sem: semaine(6, { mode: 'reprise', rang: 1, genre: 'courte' }) }), 'E7');
+    assert.deepEqual([reprise.facile, reprise.ecart_cran], [true, -2]);
+    const absent = imposer(etatAvec([['2027-02-01', 'E4', 'technique']]), 'E7');
+    assert.deepEqual([absent.facile, absent.duree_s], [true, 1200]);
+    const dos = imposer(etatAvec([recent('E4', 'technique', { dos: 4 }), recent('E1', 'cadence', { dos: 4 })]), 'E7');
+    assert.equal(dos.ecart_cran, -2);
+  });
   test('temps trop court', () => assert.ok(imposer(etat(), 'E7', { minutes: 10 }).impossible));
 });

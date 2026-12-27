@@ -1,8 +1,8 @@
 import { bouton, carte, el } from '../modules/elements.js';
-import { evenement, minutesDe, proposition, situation, terminer, copier } from '../modules/carnet.js';
+import { arretAExpliquer, evenement, minutesDe, proposition, situation, terminer, copier } from '../modules/carnet.js';
 import * as base from '../modules/base.js';
 import { ajouterJours, ecrireJour } from '../moteur/dates.js';
-import { seancesOuvertes } from '../moteur/etat.js';
+import { dansLOrdre, seancesOuvertes } from '../moteur/etat.js';
 import { apercu, majuscule, nomChoix, nomSeance, nomSemaine } from './commun.js';
 import { choisirAutre } from './changer.js';
 
@@ -17,14 +17,9 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
   const s = await situation();
   racine.append(el('header', { class: 'entete' }, el('div', { class: 'tete-carte' }, el('h1', {}, majuscule(ecrireJour(s.jour))),
     roue())));
-  racine.append(s.enCours ? carteEnCours() : arretAExpliquer() ? carteArret() : !seancesOuvertes(s.etat, s.jour) ? carteFermee() : carteSeance());
+  racine.append(s.enCours ? carteEnCours() : arretAExpliquer(s.etat) ? carteArret() : !seancesOuvertes(s.etat, s.jour) ? carteFermee() : carteSeance());
   if (s.faites.length) racine.append(carte('Fait aujourd’hui', el('ul', { class: 'faites' }, s.faites.map(x => el('li', {}, nomSeance(s.contenu, x))))));
   racine.append(await carteDemain());
-
-  function arretAExpliquer() {
-    const { arret, arretVu, questionnaire } = s.etat;
-    return arret && questionnaire && arretVu !== arret.depuis && s.etat.derniereMuscu === arret.depuis;
-  }
 
   function carteEnCours() {
     const x = s.enCours;
@@ -55,8 +50,7 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
     const q = s.etat.questionnaire;
     if (!q || q.ouvert) return carte('Séances', el('p', {}, 'Les séances s’ouvrent après le questionnaire de santé.'),
       bouton('Répondre au questionnaire', () => aller('questionnaire'), { classe: 'principal', 'data-action': 'questionnaire' }));
-    const derniere = s.journal.evenements.filter(e => e.type === 'questionnaire' || (e.type === 'arret' && e.cause === 'sante'))
-      .sort((a, b) => `${a.jour} ${a.heure}`.localeCompare(`${b.jour} ${b.heure}`)).at(-1);
+    const derniere = s.journal.evenements.filter(e => e.type === 'questionnaire' || (e.type === 'arret' && e.cause === 'sante')).sort(dansLOrdre).at(-1);
     return carte('Séances', el('p', {}, 'Les séances restent fermées jusqu’à l’accord d’un médecin.'),
       bouton('J’ai l’accord d’un médecin', async () => {
         await (derniere?.type === 'arret' ? evenement('arret', { cause: 'sante', accord: true }) : evenement('questionnaire', { resultat: 'oui', accord: true }));

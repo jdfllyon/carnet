@@ -2,12 +2,13 @@
 
 import { bouton, carte, choix, el } from '../modules/elements.js';
 import * as base from '../modules/base.js';
+import { nomsElastiques } from '../modules/carnet.js';
 
 const OBJETS = [['elastiques', 'Élastiques'], ['poignees', 'Poignées de pompes'], ['sac', 'Sac à dos lesté'], ['barre', 'Barre de traction'], ['roue', 'Roue abdominale']];
 
 export async function formulaireMateriel(contenu) {
   const materiel = { ...contenu.profil.materiel, elastique_tour_de_pied: contenu.profil.elastique_tour_de_pied ?? null, ...await base.reglage('materiel') };
-  let noms = [...await base.reglage('elastiques') ?? ['léger', 'moyen', 'fort']];
+  let noms = await nomsElastiques();
   const zone = el('div', { class: 'pile' });
   const garderNoms = () => base.regler('elastiques', noms.map(n => n.trim()).filter(Boolean));
   const changer = async (cle, v) => { materiel[cle] = v; await base.regler('materiel', materiel); dessiner(); };
