@@ -199,3 +199,12 @@ ul { list-style: none; padding: 0; }
   .rame .profil { height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { .metronome i { animation: none; } }
+
+/* Réglages, historique, fiches */
+.roue { display: grid; place-items: center; min-width: 48px; min-height: 48px; font-size: 1.8rem; text-decoration: none; color: var(--doux); align-self: center; }
+input[type=text], input[type=password] { font: inherit; width: 100%; min-height: 48px; padding: 6px 12px; color: var(--encre); background: var(--papier); border: 1.5px solid var(--trait); border-radius: 12px; }
+.ligne-elastique { display: flex; gap: 8px; align-items: center; }
+.ligne-correction { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+.places li > .autre { border: 0; background: none; padding-inline: 0; }
+.places a { color: inherit; flex: 1; min-height: 32px; }
+.places .autre small { white-space: nowrap; }

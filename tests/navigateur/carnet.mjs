@@ -46,6 +46,7 @@ export async function ouvrirCarnet(paquet, journal = neuf(), { reglages = {}, ra
     window.erreurs = [];
     addEventListener('error', e => erreurs.push(e.message));
     addEventListener('unhandledrejection', e => erreurs.push(String(e.reason)));
+    addEventListener('securitypolicyviolation', e => erreurs.push(`règle de sécurité : ${e.violatedDirective} ${e.blockedURI}`));
   }, decalage);
   const visible = async s => {
     const n = JSON.stringify(s);
@@ -65,6 +66,17 @@ export async function ouvrirCarnet(paquet, journal = neuf(), { reglages = {}, ra
     texte: () => nav.evaluer(() => document.querySelector('#ecran').innerText),
     table: nom => nav.evaluer(async n => (await import('/modules/base.js')).tout(n), nom),
     erreurs: () => nav.evaluer(() => [...window.erreurs, document.querySelector('#avis').innerText].filter(Boolean)),
+    /** Donne un fichier à un champ de type « file ». */
+    fournir: async (selecteur, contenu) => {
+      await visible(selecteur);
+      await nav.evaluer((s, texte) => {
+        const champ = document.querySelector(s), t = new DataTransfer();
+        t.items.add(new File([texte], 'fichier.json', { type: 'application/json' }));
+        champ.files = t.files;
+        champ.dispatchEvent(new Event('change', { bubbles: true }));
+      }, selecteur, contenu);
+    },
+    aller: async chemin => { await nav.evaluer(c => { location.hash = c; }, `#/${chemin}`); },
     tuer: async () => { await nav.tuer(); await regler(); await visible('#ecran .ecran'); },
     rouvrir: async () => { await nav.ouvrir('index.html'); await regler(); await visible('#ecran .ecran'); },
     remplir: async (p, j, r = {}) => {

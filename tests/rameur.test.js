@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { contenu } from './exemples/contenu.js';
 import { rameur } from './exemples/journal.js';
 import { etatInitial } from '../moteur/etat.js';
-import { apresRameur, choisirRameur, proposerCran, segments } from '../moteur/rameur.js';
+import { apresRameur, choisirRameur, imposerRameur, proposerCran, segments } from '../moteur/rameur.js';
 
 const JOUR = '2027-03-10';
 const semaine = (numero, reste = {}) => ({ mode: 'programme', numero, ouverte: '2027-03-08', places: [], ...reste });
@@ -351,4 +351,34 @@ describe('segments', () => {
   test('marches de cadence : une cadence par répétition', () => {
     assert.deepEqual(seg('C4', 1740).filter(s => s.type === 'vite').map(s => s.cadence), [26, 26, 28, 28, 30, 30, 28, 26]);
   });
+});
+
+describe('séance choisie dans la bibliothèque', () => {
+  const imposer = (e, modele, options = {}) => imposerRameur(contenu, e, { modele, semaine: e.semaine, minutes: null, jour: JOUR, ...options });
+  const etat = () => etatAvec([recent('E7', 'coupures', { duree_s: 1800 })]);
+
+  test('toutes les séances possibles donnent un déroulé de la durée annoncée', () => {
+    const e = etat();
+    e.tests.push({ jour: JOUR, type: 'rameur_10min_m', valeur: 2000 });
+    for (const s of contenu.rameur.seances) {
+      for (const minutes of [null, 20, 30, 45]) {
+        const c = imposer(e, s.id, { minutes });
+        if (c.impossible) continue;
+        assert.equal(c.modele, s.id);
+        assert.equal(total(segments(contenu, e, c)), c.duree_s, `${s.id} en ${minutes} min`);
+        assert.ok(minutes == null || c.duree_s <= minutes * 60);
+      }
+    }
+  });
+  test('un fractionné remplit la place du fractionné, une endurance celle de l’endurance', () => {
+    const e = etat();
+    const fraction = contenu.rameur.seances.find(s => s.genre !== 'endurance');
+    assert.equal(imposer(e, fraction.id).place, 'fractionne');
+    assert.equal(imposer(e, 'E7').place, 'endurance');
+  });
+  test('sans test de 10 minutes, la séance en mètres n’est pas proposée', () => {
+    const avecTest = contenu.rameur.seances.find(s => s.avec_test);
+    if (avecTest) assert.match(imposer(etat(), avecTest.id).impossible, /test/);
+  });
+  test('temps trop court', () => assert.ok(imposer(etat(), 'E7', { minutes: 10 }).impossible));
 });

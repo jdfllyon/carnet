@@ -100,5 +100,12 @@ export function creerCopie({ fetch, base, adresse, reseau = globalThis }) {
     });
   }
 
-  return { envoyer, restaurer, etat, termine: () => file };
+  /** Une copie attend-elle dans le dépôt ? Faux aussi quand on ne peut pas le savoir. */
+  async function existe() {
+    const cible = await acces(base, adresse, CHEMIN);
+    if (cible.etat) return false;
+    try { return (await appeler(fetch, cible)).statut === 200; } catch { return false; }
+  }
+
+  return { envoyer, restaurer, existe, etat, termine: () => file };
 }

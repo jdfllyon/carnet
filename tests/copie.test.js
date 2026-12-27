@@ -182,3 +182,9 @@ test('deux envois demandés ensemble partent l’un après l’autre', async () 
   assert.deepEqual(r.map(e => e.etat), ['ok', 'ok']);
   assert.deepEqual(github.requetes.map(q => q.method), ['GET', 'PUT', 'GET', 'PUT']);
 });
+
+test('y a-t-il déjà une copie dans le dépôt ?', async () => {
+  assert.equal(await monter({ fichiers: autreCopie() }).copie.existe(), true);
+  assert.equal(await monter().copie.existe(), false);
+  assert.equal(await monter({ base: fausseBase({ jeton: null }) }).copie.existe(), false);
+});

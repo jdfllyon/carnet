@@ -6,9 +6,17 @@ import { seancesOuvertes } from '../moteur/etat.js';
 import { apercu, majuscule, nomChoix, nomSeance, nomSemaine } from './commun.js';
 import { choisirAutre } from './changer.js';
 
+// Le caractère « roue dentée » dépend des polices du téléphone : on la dessine.
+function roue() {
+  const lien = el('a', { class: 'roue', href: '#/reglages', 'aria-label': 'Réglages' });
+  lien.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke-width="3"/></svg>';
+  return lien;
+}
+
 export default async function aujourdhui({ racine, aller, signaler, rafraichir }) {
   const s = await situation();
-  racine.append(el('header', { class: 'entete' }, el('h1', {}, majuscule(ecrireJour(s.jour)))));
+  racine.append(el('header', { class: 'entete' }, el('div', { class: 'tete-carte' }, el('h1', {}, majuscule(ecrireJour(s.jour))),
+    roue())));
   racine.append(s.enCours ? carteEnCours() : arretAExpliquer() ? carteArret() : !seancesOuvertes(s.etat, s.jour) ? carteFermee() : carteSeance());
   if (s.faites.length) racine.append(carte('Fait aujourd’hui', el('ul', { class: 'faites' }, s.faites.map(x => el('li', {}, nomSeance(s.contenu, x))))));
   racine.append(await carteDemain());
@@ -45,7 +53,8 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
 
   function carteFermee() {
     const q = s.etat.questionnaire;
-    if (!q || q.ouvert) return carte('Séances', el('p', {}, 'Les séances s’ouvrent après le questionnaire de santé.'));
+    if (!q || q.ouvert) return carte('Séances', el('p', {}, 'Les séances s’ouvrent après le questionnaire de santé.'),
+      bouton('Répondre au questionnaire', () => aller('questionnaire'), { classe: 'principal', 'data-action': 'questionnaire' }));
     const derniere = s.journal.evenements.filter(e => e.type === 'questionnaire' || (e.type === 'arret' && e.cause === 'sante'))
       .sort((a, b) => `${a.jour} ${a.heure}`.localeCompare(`${b.jour} ${b.heure}`)).at(-1);
     return carte('Séances', el('p', {}, 'Les séances restent fermées jusqu’à l’accord d’un médecin.'),

@@ -8,7 +8,8 @@ import { construireCindy } from '../moteur/cindy.js';
 import { arretee } from '../moteur/horloge.js';
 import { construireMuscu } from '../moteur/muscu.js';
 import { arrete, preparer, propositions, questionsAvant } from '../moteur/progression.js';
-import { choisirRameur, proposerCran, segments } from '../moteur/rameur.js';
+import { choisirRameur, imposerRameur, proposerCran, segments } from '../moteur/rameur.js';
+import { semaineCourante } from './bibliotheque.js';
 import { debutSeries } from '../moteur/suivi.js';
 import { chargeProposee } from './charge.js';
 import { majuscule, nomChoix, nomExercice, nomGroupe, nomSemaine, profil, texteCran, texteReps } from './commun.js';
@@ -18,13 +19,19 @@ const REPONSES = {
   suite: [['legeres', 'Rien, ou légères'], ['genantes', 'Gênantes'], ['fortes', 'Fortes, mouvement réduit']],
 };
 
-export default async function avant({ racine, aller, signaler, suite: [place] }) {
+export default async function avant({ racine, aller, signaler, suite: [place, modele] }) {
   let s = await situation();
   const minutes = minutesDe(s.journee);
   const p = proposition(s, minutes, place);
-  const c = p.choix;
-  if (s.enCours || p.ferme || c.place !== place) { aller('aujourdhui'); return; }
-  const { contenu, etat, jour } = s, { semaine } = p;
+  const { contenu, etat, jour } = s;
+  let c = p.choix, { semaine } = p;
+  if (modele && !p.ferme) {   // séance prise dans la bibliothèque, à la place de la prévue
+    semaine = semaineCourante(etat, p);
+    const x = imposerRameur(contenu, etat, { modele, semaine, minutes, jour });
+    const intense = contenu.rameur.seances.find(y => y.id === modele)?.genre !== 'endurance';
+    c = x.impossible ? null : { genre: 'rameur', ...x, avertir_intense: intense && !etat.intenseVu };
+  }
+  if (s.enCours || p.ferme || !c || c.place !== place) { aller('aujourdhui'); return; }
 
   const entete = () => el('header', { class: 'entete' },
     bouton('Retour', () => aller('aujourdhui'), { classe: 'lien' }), el('h1', {}, nomChoix(c)), el('p', { class: 'doux' }, majuscule(nomSemaine(semaine))));

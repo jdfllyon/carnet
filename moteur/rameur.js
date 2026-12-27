@@ -112,8 +112,7 @@ export function choisirRameur(contenu, etat, { place = 'endurance', semaine, min
     const genre = semaine.mode === 'programme' ? infosSemaine(programme, semaine.numero).rameur.find(g => g !== 'endurance') : 'fractionne_court';
     const s = choisirModele(contenu, etat, genre, semaine, jour);
     if (s) {
-      const autour = semaine.mode === 'programme' ? dureeRamee(echauffements(contenu)[0]) + dureeRamee(rameur.retour) : ENTRETIEN_S.echauffement + ENTRETIEN_S.retour;
-      const duree_s = dureeRamee(s.bloc) + autour;
+      const duree_s = dureeFractionne(contenu, s, semaine);
       if (!tient(duree_s)) return tient(MINIMUM_S) ? endurance(MINIMUM_S, { raison: 'pas assez de temps pour le fractionné' }) : null;
       if (duree_s > max) raison = 'fractionné trop long après les dernières séances';
       else if (estAllegee(contenu, etat, jour)) raison = 'pas de fractionné avant la prochaine muscu';
@@ -121,6 +120,28 @@ export function choisirRameur(contenu, etat, { place = 'endurance', semaine, min
     }
   }
   return endurance(raccourcir(Math.min(prevue, max)), { raison });
+}
+
+/** Durée d'un fractionné : le bloc rapide, avec son échauffement et son retour au calme. */
+const dureeFractionne = (contenu, s, semaine) => dureeRamee(s.bloc) + (semaine.mode === 'programme'
+  ? dureeRamee(echauffements(contenu)[0]) + dureeRamee(contenu.rameur.retour) : ENTRETIEN_S.echauffement + ENTRETIEN_S.retour);
+
+/** La séance prise dans la bibliothèque : même forme que choisirRameur, ou {impossible: raison}. */
+export function imposerRameur(contenu, etat, { modele, semaine, minutes = null, jour }) {
+  const s = fiche(contenu, modele);
+  if (s.avec_test && !etat.tests.some(t => t.type === 'rameur_10min_m')) return { impossible: 'après un test de 10 minutes' };
+  const tient = d => minutes == null || d <= minutes * 60;
+  const endurance = s.genre === 'endurance';
+  const max = plafond(contenu, etat, jour);
+  const duree_s = endurance
+    ? [Math.min(arrondir(dureeSemaine(contenu, semaine)), max), ...COURTES_S].find(tient)
+    : dureeFractionne(contenu, s, semaine);
+  if (!duree_s || !tient(duree_s)) return { impossible: 'pas assez de temps' };
+  if (!endurance && duree_s > max) return { impossible: 'trop long après les dernières séances' };
+  return {
+    modele: s.id, nom: nomDe(s, duree_s), famille: s.famille, duree_s, place: endurance ? 'endurance' : 'fractionne',
+    premiere: null, test: false, facile: false, ecart_cran: 0, raison: null,
+  };
 }
 
 const echauffements = contenu => Object.values(contenu.rameur.echauffements);

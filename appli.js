@@ -1,7 +1,9 @@
 // Point d'entrée : navigation, messages, reprise de la copie en attente.
 
 import { el, bouton } from './modules/elements.js';
-import { contenuActuel, importerContenu } from './modules/contenu.js';
+import { contenuActuel } from './modules/contenu.js';
+import * as base from './modules/base.js';
+import { installer } from './modules/maj.js';
 import { aujourdhui, copie, copier } from './modules/carnet.js';
 import { taire } from './modules/alarme.js';
 
@@ -10,6 +12,14 @@ const ECRANS = {   // plein : sans les onglets, pendant une séance
   seances: { charger: () => import('./ecrans/seances.js'), onglet: 'Séances' },
   demain: { charger: () => import('./ecrans/demain.js'), sous: 'aujourdhui' },
   avant: { charger: () => import('./ecrans/avant.js'), plein: true },
+  premier: { charger: () => import('./ecrans/premier.js'), plein: true },
+  reglages: { charger: () => import('./ecrans/reglages.js'), sous: 'aujourdhui' },
+  securite: { charger: () => import('./ecrans/securite.js'), sous: 'aujourdhui' },
+  questionnaire: { charger: () => import('./ecrans/refaire-questionnaire.js'), sous: 'aujourdhui' },
+  historique: { charger: () => import('./ecrans/historique.js'), sous: 'seances' },
+  exercices: { charger: () => import('./ecrans/exercices.js'), sous: 'seances' },
+  bibliotheque: { charger: () => import('./ecrans/bibliotheque.js'), sous: 'seances' },
+  libre: { charger: () => import('./ecrans/libre.js'), sous: 'seances' },
   seance: { charger: () => import('./ecrans/seance.js'), plein: true },
 };
 const SAISONS = ['hiver', 'hiver', 'printemps', 'printemps', 'printemps', 'ete', 'ete', 'ete', 'automne', 'automne', 'automne', 'hiver'];
@@ -38,12 +48,13 @@ function dessinerOnglets(actif) {
 async function montrer() {
   const ici = ++passage;
   const [demande, ...suite] = location.hash.replace(/^#\/?/, '').split('/');
-  const nom = ECRANS[demande] ? demande : 'aujourdhui';
-  const ecran = ECRANS[nom];
+  let nom = ECRANS[demande] && demande !== 'premier' ? demande : 'aujourdhui';
   try {
+    // Sans contenu ou sans questionnaire : le premier lancement, quelle que soit l'adresse.
+    if (!await contenuActuel() || !(await base.tout('evenements')).some(e => e.type === 'questionnaire')) nom = 'premier';
+    const ecran = ECRANS[nom];
     jourAffiche = aujourdhui();
     document.documentElement.dataset.saison = SAISONS[new Date(Date.now()).getMonth()];
-    if (!await contenuActuel()) { nettoyer?.(); nettoyer = null; onglets.hidden = true; return premierContenu(); }
     const { default: dessiner } = await ecran.charger();
     if (ici !== passage) return;
     nettoyer?.();
@@ -65,17 +76,6 @@ async function montrer() {
   }
 }
 
-function premierContenu() {
-  const fichier = el('input', { type: 'file', accept: '.json,application/json', onchange: async () => {
-    try {
-      await importerContenu(await fichier.files[0].text());
-      montrer();
-    } catch (e) { signaler(e.message); }
-  } });
-  racine.replaceChildren(el('div', { class: 'ecran' }, el('h1', {}, 'Carnet'),
-    el('p', {}, 'Choisis le fichier de contenu (contenu.json) pour commencer.'), el('label', { class: 'bouton principal' }, 'Choisir le fichier', fichier)));
-}
-
 addEventListener('hashchange', montrer);
 addEventListener('unhandledrejection', e => signaler(`Un problème est survenu : ${e.reason?.message ?? e.reason}`));
 document.addEventListener('visibilitychange', () => {
@@ -83,4 +83,5 @@ document.addEventListener('visibilitychange', () => {
 });
 
 await montrer();
+installer();
 copie.etat().then(e => { if (e.en_attente && navigator.onLine) copier(() => {}); }).catch(() => {});

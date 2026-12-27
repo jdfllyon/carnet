@@ -1,11 +1,11 @@
 import { bouton, carte, choix, el, feuille } from '../modules/elements.js';
 import * as base from '../modules/base.js';
-import { aujourdhui, proposition, situation } from '../modules/carnet.js';
+import { aujourdhui, copier, proposition, situation } from '../modules/carnet.js';
 import { ajouterJours, ecrireJour } from '../moteur/dates.js';
 import { apercu, majuscule, nomChoix } from './commun.js';
 import { listeAutres, TEMPS } from './changer.js';
 
-export default async function demain({ racine, aller, suite: [demande] }) {
+export default async function demain({ racine, aller, signaler, suite: [demande] }) {
   const s = await situation(ajouterJours(aujourdhui(), 1));
   let type = ['travail', 'libre'].includes(demande) ? demande : s.journee?.type ?? 'travail';
   const journees = (await base.tout('journees')).filter(j => j.type).sort((a, b) => a.jour.localeCompare(b.jour));
@@ -22,6 +22,7 @@ export default async function demain({ racine, aller, suite: [demande] }) {
       p && carteSeance(p),
       bouton('C’est bon', async () => {
         await base.ecrire('journees', { ...s.journee, id: s.jour, jour: s.jour, type, minutes, place });
+        copier(signaler);
         aller('aujourdhui');
       }, { classe: 'principal large', disabled: !p, 'data-action': 'valider' }));
   };

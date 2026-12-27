@@ -213,6 +213,12 @@ export async function lancer({ racine }) {
     await rm(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
   }
 
+  /** Coupe le serveur pour de bon : plus rien ne peut venir du réseau. */
+  function couper() {
+    serveur.closeAllConnections();
+    serveur.close();
+  }
+
   await demarrer();
-  return { ouvrir, evaluer, attendre, cliquer, saisir, capturer, theme, horsLigne, recharger, tuer, fermer };
+  return { couper, ouvrir, evaluer, attendre, cliquer, saisir, capturer, theme, horsLigne, recharger, tuer, fermer };
 }

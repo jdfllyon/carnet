@@ -11,7 +11,7 @@ test('l’écran du jour', { skip: !chromePresent() && 'Chrome absent' }, async 
   t.after(() => o.nav.fermer());
 
   await t.test('sans questionnaire, les séances restent fermées', async () => {
-    assert.match(await o.texte(), /questionnaire/);
+    await o.visible('[data-action="neuf"]');
     assert.equal(await o.nav.evaluer(() => document.querySelector('[data-action="commencer"]')), null);
   });
   await t.test('un « oui » au questionnaire attend l’accord d’un médecin', async () => {

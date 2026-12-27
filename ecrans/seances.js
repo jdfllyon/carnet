@@ -2,6 +2,7 @@ import { bouton, carte, el } from '../modules/elements.js';
 import { proposition, situation } from '../modules/carnet.js';
 import { ecrireJour } from '../moteur/dates.js';
 import { numeroCommence, seancesOuvertes } from '../moteur/etat.js';
+import { passees } from './historique.js';
 import { NOMS_PLACES, majuscule, nomChoix, nomSeance, nomSemaine } from './commun.js';
 
 export default async function seances({ racine, aller }) {
@@ -27,11 +28,16 @@ export default async function seances({ racine, aller }) {
           : el('small', {}, place.obligatoire ? 'ensuite' : 'facultatif'));
       }))));
   }
-  const recentes = s.journal.seances.filter(x => x.fin).sort((a, b) => `${b.jour} ${b.heure}`.localeCompare(`${a.jour} ${a.heure}`)).slice(0, 8);
+  const recentes = passees(s.journal).slice(0, 8);
   if (recentes.length) {
     racine.append(carte('Dernières séances', el('ul', { class: 'places' }, recentes.map(x =>
-      el('li', {}, el('span', {}, nomSeance(s.contenu, x)), el('small', { class: 'date' }, ecrireJour(x.jour, 'court')))))));
+      el('li', {}, el('a', { href: `#/historique/${x.id}` }, nomSeance(s.contenu, x)), el('small', { class: 'date' }, ecrireJour(x.jour, 'court'))))),
+      bouton('Tout l’historique', () => aller('historique'), { classe: 'lien', 'data-action': 'historique' })));
   }
+  racine.append(carte('Aussi', el('div', { class: 'pile' },
+    bouton('Les séances de rameur', () => aller('bibliotheque'), { 'data-action': 'bibliotheque' }),
+    bouton('Marche, vélo, course', () => aller('libre'), { 'data-action': 'libre-activite' }),
+    bouton('Les exercices', () => aller('exercices'), { 'data-action': 'exercices' }))));
 
   function treize() {
     const n = s.contenu.programme.duree_semaines, ici = Math.max(1, numeroCommence(s.etat));
