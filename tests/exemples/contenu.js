@@ -80,6 +80,7 @@ export const programme = {
 
 const facile = (duree_s, cadence = 18) => ({ type: 'facile', duree_s, cadence });
 export const rameur = {
+  cran_max: 24,
   par_defaut: {
     endurance: { cadence: [18, 22], effort: [3, 4], cran: 0 }, facile: { cadence: [18, 20], effort: [2, 3], cran: -2 },
     lent: { cadence: [16, 20], effort: [2, 3], cran: 0 }, vite: { cadence: [26, 30], effort: [7, 8], cran: 0 },

@@ -3,7 +3,7 @@
 
 import { ecartJours } from './dates.js';
 import { autreModele, DERNIERE_SEMAINE_DEBUT, infosSemaine, niveauDe, positionDe } from './programme.js';
-import { apresMuscu, exercice, finaliserPassages, testRecent } from './progression.js';
+import { apresMuscu, exercice, finaliserPassages, testsDus } from './progression.js';
 import { apresRameur } from './rameur.js';
 
 export function etatInitial() {
@@ -53,17 +53,6 @@ export function nouvelleSemaine(contenu, e, jour) {
   const numero = e.reprise ? e.reprise.base : e.suivant;
   const s = { mode, numero, ouverte: jour, places: placesDe(contenu, mode, numero) };
   return e.reprise ? { ...s, rang: e.reprise.rang, genre: e.reprise.genre } : s;
-}
-
-/** Tests que l'ouverture d'une semaine rend dus. */
-export function testsDus(contenu, e, semaine, jour) {
-  const avecTests = semaine.mode === 'reprise' ? semaine.genre === 'longue' && semaine.rang === 2
-    : semaine.mode === 'programme' && infosSemaine(contenu.programme, semaine.numero).tests;
-  const delai = contenu.programme.tests.delai_min_jours;
-  return {
-    muscu: avecTests && !testRecent(e, 'pompes_sol', jour, delai) ? 'complet' : e.testMuscuDu,
-    rameur: avecTests && !testRecent(e, 'rameur_10min_m', jour, delai) ? true : e.rameur.testDu,
-  };
 }
 
 function ouvrir(contenu, e, jour) {

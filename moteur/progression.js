@@ -1,13 +1,24 @@
 // Courbatures, passages réussis, changements d'étape, tests, douleurs.
 
 import { ajouterJours, ecartJours } from './dates.js';
-import { chargeDe, DERNIERE_SEMAINE_DEBUT, echelle, exercicesSeance, niveauDe, numeroContenu, positionDe, positionMax } from './programme.js';
+import { chargeDe, DERNIERE_SEMAINE_DEBUT, echelle, exercicesSeance, infosSemaine, niveauDe, numeroContenu, positionDe, positionMax } from './programme.js';
 
 export const exercice = (e, ex) =>
   (e.exercices[ex] ??= { position: 0, reussis: 0, sous: 0, attente: null, derniers: null, fait: 0, bloque: false, douleur: null, douleurs: 0 });
 
 export const testRecent = (e, type, jour, delai) =>
   e.tests.some(t => t.type === type && ecartJours(t.jour, jour) < delai);
+
+/** Tests que l'ouverture d'une semaine rend dus. */
+export function testsDus(contenu, e, semaine, jour) {
+  const avecTests = semaine.mode === 'reprise' ? semaine.genre === 'longue' && semaine.rang === 2
+    : semaine.mode === 'programme' && infosSemaine(contenu.programme, semaine.numero).tests;
+  const delai = contenu.programme.tests.delai_min_jours;
+  return {
+    muscu: avecTests && !testRecent(e, 'pompes_sol', jour, delai) ? 'complet' : e.testMuscuDu,
+    rameur: avecTests && !testRecent(e, 'rameur_10min_m', jour, delai) ? true : e.rameur.testDu,
+  };
+}
 
 /** Semaines 1 à 4 : règles plus prudentes. */
 export const enDebut = semaine => semaine?.mode === 'programme' && semaine.numero <= DERNIERE_SEMAINE_DEBUT;
