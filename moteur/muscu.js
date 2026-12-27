@@ -17,6 +17,10 @@ const TESTS = {
   tractions: { ex: 'tractions', tenue: false },
 };
 
+/** Les tests du moment fixent-ils les niveaux ? Ceux du départ ne changent rien. */
+export const testsComplets = (contenu, e, semaine, jour) =>
+  (e.semaine ? e.testMuscuDu : testsDus(contenu, e, semaine, jour).muscu) === 'complet';
+
 /** Tests à faire dans cette séance, si elle est complète. */
 function testsDeSeance(contenu, e, semaine, jour, materiel, reduite) {
   const { exercices, tests: T } = contenu.programme;
@@ -82,8 +86,7 @@ export function construireMuscu(contenu, etat, {
   const finLongueReprise = enReprise && semaine.genre === 'longue' && semaine.rang === 2
     && semaine.places.filter(p => p.genre === 'muscu' && p.seance).length === 1;
   const testsPrevus = tests === false ? [] : testsDeSeance(contenu, e, semaine, jour, materiel, allegee || courbaturesReduisent || (facteurSemaine < 1 && !finLongueReprise));
-  const complets = e.semaine ? e.testMuscuDu === 'complet' : testsDus(contenu, e, semaine, jour).muscu === 'complet';
-  const nouveaux = tests && complets ? niveauxApresTest(programme, tests, materiel) : {};
+  const nouveaux = tests && testsComplets(contenu, e, semaine, jour) ? niveauxApresTest(programme, tests, materiel) : {};
 
   const positions = { ...positionsDe(programme, e), ...nouveaux };
   const lister = court => exercicesSeance(programme, modele, numero, {

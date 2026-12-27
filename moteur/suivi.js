@@ -89,7 +89,12 @@ export function clore(seance, maintenant) {
     return s.series.length || s.douleurs?.length || Object.values(s.tests ?? {}).some(v => v != null) ? s : null;
   }
   const temps = c.horloge ? ecoule(c.horloge, maintenant) : 0;
-  if (s.genre === 'rameur') s.faite_s = Math.round(situer(c.segs, c.appuis, temps).rame_s);
-  if (s.genre === 'cindy') s.faite_s = c.phase === 'echauffement' ? 0 : Math.min(s.prevue_s, Math.round(temps));
+  if (s.genre === 'rameur') {
+    s.faite_s = Math.round(situer(c.segs, c.appuis, temps).rame_s);
+    const { sans_test, ...saisie } = c.saisie ?? {};
+    for (const [cle, v] of Object.entries(saisie)) if (v != null) s[cle] = v;
+    if (sans_test === 'refuse' && s.test_m == null) s.test_refuse = true;
+  }
+  if (s.genre === 'cindy') s.faite_s = c.phase === 'echauffement' || c.sans_boucle ? 0 : Math.min(s.prevue_s, Math.round(temps));
   return s.faite_s >= MINIMUM_S || s.douleurs?.length ? s : null;
 }

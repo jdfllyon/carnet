@@ -1,0 +1,91 @@
+import { bouton, carte, el } from '../modules/elements.js';
+import { evenement, minutesDe, proposition, situation, terminer, copier } from '../modules/carnet.js';
+import * as base from '../modules/base.js';
+import { ajouterJours, ecrireJour } from '../moteur/dates.js';
+import { seancesOuvertes } from '../moteur/etat.js';
+import { apercu, majuscule, nomChoix, nomSeance, nomSemaine } from './commun.js';
+import { choisirAutre } from './changer.js';
+
+export default async function aujourdhui({ racine, aller, signaler, rafraichir }) {
+  const s = await situation();
+  racine.append(el('header', { class: 'entete' }, el('h1', {}, majuscule(ecrireJour(s.jour)))));
+  racine.append(s.enCours ? carteEnCours() : arretAExpliquer() ? carteArret() : !seancesOuvertes(s.etat, s.jour) ? carteFermee() : carteSeance());
+  if (s.faites.length) racine.append(carte('Fait aujourd’hui', el('ul', { class: 'faites' }, s.faites.map(x => el('li', {}, nomSeance(s.contenu, x))))));
+  racine.append(await carteDemain());
+
+  function arretAExpliquer() {
+    const { arret, arretVu, questionnaire } = s.etat;
+    return arret && questionnaire && arretVu !== arret.depuis && s.etat.derniereMuscu === arret.depuis;
+  }
+
+  function carteEnCours() {
+    const x = s.enCours;
+    return el('section', { class: 'carte forte' }, el('h2', { class: 'etiquette' }, 'Séance en cours'),
+      el('p', { class: 'titre' }, nomSeance(s.contenu, x)),
+      el('p', {}, `Commencée ${x.jour === s.jour ? 'aujourd’hui' : ecrireJour(x.jour)} à ${x.heure.slice(0, 5)}. Tout est enregistré.`),
+      el('div', { class: 'rangee' },
+        bouton('Reprendre', () => aller('seance'), { classe: 'principal', 'data-action': 'reprendre' }),
+        bouton('Terminer ici', async () => {
+          const finie = await terminer(x, x.en_cours.vu);
+          if (finie) copier(signaler);
+          rafraichir();
+        }, { 'data-action': 'terminer-ici' })));
+  }
+
+  function carteArret() {
+    const repondre = async champs => { await evenement('arret', champs); rafraichir(); };
+    const zone = el('div', { class: 'pile' },
+      bouton('Non, une simple pause', () => repondre({ cause: 'autre' }), { classe: 'principal', 'data-action': 'pause-simple' }),
+      bouton('Oui', () => zone.replaceChildren(
+        el('p', {}, 'Avant de reprendre, il faut l’accord d’un médecin ou d’un kiné.'),
+        bouton('J’ai cet accord', () => repondre({ cause: 'sante', accord: true }), { classe: 'principal' }),
+        bouton('Pas encore', () => repondre({ cause: 'sante', accord: false }))), { 'data-action': 'arret-sante' }));
+    return carte('Te revoilà', el('p', {}, 'Plus de deux semaines sans muscu. Une blessure ou une maladie en est-elle la cause ?'), zone);
+  }
+
+  function carteFermee() {
+    const q = s.etat.questionnaire;
+    if (!q || q.ouvert) return carte('Séances', el('p', {}, 'Les séances s’ouvrent après le questionnaire de santé.'));
+    const derniere = s.journal.evenements.filter(e => e.type === 'questionnaire' || (e.type === 'arret' && e.cause === 'sante'))
+      .sort((a, b) => `${a.jour} ${a.heure}`.localeCompare(`${b.jour} ${b.heure}`)).at(-1);
+    return carte('Séances', el('p', {}, 'Les séances restent fermées jusqu’à l’accord d’un médecin.'),
+      bouton('J’ai l’accord d’un médecin', async () => {
+        await (derniere?.type === 'arret' ? evenement('arret', { cause: 'sante', accord: true }) : evenement('questionnaire', { resultat: 'oui', accord: true }));
+        rafraichir();
+      }, { 'data-action': 'accord' }));
+  }
+
+  function carteSeance() {
+    const p = proposition(s), c = p.choix, minutes = minutesDe(s.journee);
+    const dejaFait = s.faites.some(x => x.genre !== 'libre');
+    const changer = bouton('Changer', () => choisirAutre(s, {
+      minutes,
+      choisir: async champs => { await base.ecrire('journees', { ...s.journee, id: s.jour, jour: s.jour, ...champs }); rafraichir(); },
+    }), { classe: 'lien', 'data-action': 'changer' });
+    const tete = el('div', { class: 'tete-carte' }, el('h2', { class: 'etiquette' }, dejaFait ? 'Pour enchaîner' : 'Séance'),
+      p.semaine && el('span', { class: 'doux' }, `${nomSemaine(p.semaine)}, ${p.faites} / ${p.total}`));
+    if (!c.place) {
+      return el('section', { class: 'carte' }, dejaFait ? el('h2', { class: 'etiquette' }, 'Séance') : tete,
+        el('p', { class: 'titre' }, dejaFait ? 'C’est fait pour aujourd’hui' : c.nom),
+        c.ouverture && c.ouverture > s.jour && el('p', { class: 'doux' }, `La semaine suivante s’ouvre ${ecrireJour(c.ouverture)}.`),
+        !dejaFait && el('div', { class: 'rangee fin' }, changer));
+    }
+    return el('section', { class: dejaFait ? 'carte' : 'carte forte' }, tete,
+      el('div', { class: 'ligne-titre' }, el('p', { class: 'titre' }, nomChoix(c)), el('span', { class: 'duree' }, `${Math.round(c.duree_min)} min`)),
+      apercu(s, p.semaine, c, minutes),
+      minutes && el('p', { class: 'doux' }, `Temps prévu : ${minutes} min.`),
+      el('div', { class: 'rangee' }, bouton('Commencer', () => aller(`avant/${c.place}`), { classe: dejaFait ? '' : 'principal', 'data-action': 'commencer' }), changer));
+  }
+
+  async function carteDemain() {
+    const jour = ajouterJours(s.jour, 1), prevue = await base.lire('journees', jour);
+    if (!prevue) {
+      return carte('Demain', el('div', { class: 'rangee egale' },
+        bouton('Je travaille', () => aller('demain/travail'), { 'data-action': 'travail' }), bouton('Je suis libre', () => aller('demain/libre'), { 'data-action': 'libre' })));
+    }
+    const d = await situation(jour), p = proposition(d);
+    return carte('Demain', el('p', { class: 'titre petit' }, p.ferme ? 'Séances fermées' : nomChoix(p.choix)),
+      el('div', { class: 'rangee' }, el('span', { class: 'doux' }, prevue.type === 'travail' ? 'journée travaillée' : 'journée libre'),
+        bouton('Changer', () => aller(`demain/${prevue.type}`), { classe: 'lien' })));
+  }
+}
