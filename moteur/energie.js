@@ -30,15 +30,17 @@ export function sportMoyen(contenu, profil, semaine = null) {
   return heures * repos(profil) / 24 / 7;
 }
 
-const repos = p => 10 * p.poids_kg + 6.25 * p.taille_cm - 5 * p.age + (p.sexe === 'femme' ? -161 : 5);
+export const repos = p => 10 * p.poids_kg + 6.25 * p.taille_cm - 5 * p.age + (p.sexe === 'femme' ? -161 : 5);
 
-/** sportMoyen : kcal par jour. ecart : 0 au maintien, −0,05 pour 5 % de moins. */
-export function besoins(profil, sport, ecart = 0) {
+export const lipides = (profil, cible) => Math.max(0.8 * profil.poids_kg, cible * 0.25 / 9);
+
+/** sportMoyen : kcal par jour. ecart : 0 au maintien, −0,05 pour 5 % de moins. correction : kcal, d'après la dépense réelle. */
+export function besoins(profil, sport, ecart = 0, correction = 0) {
   const r = repos(profil);
-  const maintien = r * profil.activite + sport;
+  const maintien = r * profil.activite + sport + correction;
   const cible = maintien * (1 + ecart);
   const proteines = dizaineAuDessus((ecart < 0 ? EN_DEFICIT : SANS_DEFICIT).par_kg * profil.poids_kg);
-  return { repos: r, maintien, cible, proteines, proteines_min: proteines - 5, lipides: Math.max(0.8 * profil.poids_kg, cible * 0.25 / 9) };
+  return { repos: r, maintien, cible, proteines, proteines_min: proteines - 5, lipides: lipides(profil, cible) };
 }
 
 export const trouver = (contenu, id) => contenu.recettes.find(r => r.id === id) ?? null;
