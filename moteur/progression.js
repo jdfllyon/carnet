@@ -80,7 +80,7 @@ export function preparer(contenu, etat, reponses) {
 
 function evaluer(series, prevues, ressenti) {
   if (ressenti !== 'moins' && series.length >= prevues && series.every(s => s.fait >= s.max)) return 'reussi';
-  if (ressenti === 'moins' || series.filter(s => s.fait < s.min).length >= prevues / 2) return 'sous';
+  if (ressenti === 'moins' || series.filter(s => s.fait < s.min).length > prevues / 2) return 'sous';
   return 'moyen';
 }
 
