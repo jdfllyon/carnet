@@ -11,6 +11,9 @@ const TEST_S = 90;
 const secondesParRep = ex => (estPompes(ex) ? 2 : 3);
 const estPompes = ex => ex === 'pompes' || ex === 'pompes_pieds_sureleves';
 
+// Cindy a ses propres pompes : les séances à côté gardent les écartés, sans rien pousser.
+const pousse = x => x.groupe === 'pectoraux' && x.ex !== 'ecartes';
+
 const TESTS = {
   gainage_creux_s: { ex: 'gainage_creux', tenue: true },
   pompes_sol: { ex: 'pompes', tenue: false },
@@ -93,7 +96,7 @@ export function construireMuscu(contenu, etat, {
   const lister = court => exercicesSeance(programme, modele, numero, {
     materiel, positions,
     connus: !debut && (allegee || enReprise || court) ? Object.keys(e.exercices).filter(ex => e.exercices[ex].fait > 0) : null,
-  }).filter(x => !arrete(e.exercices[x.ex], jour) && effets[x.groupe]?.facteur !== 0 && !(semaine.mode === 'cindy' && estPompes(x.ex)));
+  }).filter(x => !arrete(e.exercices[x.ex], jour) && effets[x.groupe]?.facteur !== 0 && !(semaine.mode === 'cindy' && pousse(x)));
 
   const reserveSemaine = ['programme', 'reprise'].includes(semaine.mode) && semaine.numero ? infosSemaine(programme, semaine.numero).reserve : programme.entretien.reserve_reps;
   const reserveDe = x => Math.max(
@@ -108,11 +111,26 @@ export function construireMuscu(contenu, etat, {
     Math.round(x.series * Math.min(facteurSemaine, effets[x.groupe]?.facteur ?? 1)),
   ));
 
-  const composer = (version, choisis, aTester, echauffement, echauffement_s) => {
+  // Une réduction vaut pour le muscle entier : deux exercices d'une série ne l'annulent pas. Le dernier cède le premier.
+  const repartir = (choisis, part) => {
+    const n = Object.fromEntries(choisis.map(({ x, limite = Infinity }) => [x.ex, seriesDe(x, limite)]));
+    for (const [groupe, liste] of Map.groupBy(choisis, c => c.x.groupe)) {
+      const total = liste.reduce((t, { x, limite = Infinity }) => t + Math.min(x.series, limite), 0);
+      const permis = Math.max(1, Math.min(total - (allegee ? R.allegee.series_en_moins : 0), Math.round(total * Math.min(facteurSemaine, effets[groupe]?.facteur ?? 1)), Math.round(liste.reduce((t, { x }) => t + x.series, 0) * part)));
+      let trop = liste.reduce((t, { x }) => t + n[x.ex], 0) - permis;
+      for (const { x } of [...liste].reverse()) { const retire = Math.min(n[x.ex], Math.max(0, trop)); n[x.ex] -= retire; trop -= retire; }
+    }
+    return n;
+  };
+
+  const composer = (version, choisis, aTester, echauffement, echauffement_s, part = 1) => {
     const plan = {};
-    const blocs = choisis.map(({ x, limite = Infinity, duo = false }) => {
+    // un test remplace une série de son exercice ; s'il n'est pas dans la séance, une série du même groupe
+    const cede = new Set(aTester.map(t => choisis.find(({ x }) => x.ex === t.ex) ?? (t.tenue ? null : choisis.find(({ x }) => x.groupe === programme.exercices[t.ex].groupe && x.series > 1) ?? choisis.findLast(({ x }) => x.groupe === programme.exercices[t.ex].groupe))).map(c => c?.x.ex));
+    const series = repartir(choisis, part);
+    const blocs = choisis.map(({ x, duo = false }) => {
       const connu = e.exercices[x.ex], mur = x.ex === 'pompes' && !!connu?.mur;
-      const n = seriesDe(x, limite) - (aTester.some(t => t.ex === x.ex) ? 1 : 0);
+      const n = Math.max(0, series[x.ex] - (cede.has(x.ex) ? 1 : 0));
       if (n > 0) plan[x.ex] = { series: n, reduite: mur || tousReduits || (effets[x.groupe]?.facteur ?? 1) < 1 || n < x.series };
       const derniers = x.ex in nouveaux ? null : connu?.derniers;
       const position = positions[x.ex] ?? 0, charge = chargeDe(programme, x.ex, position);
@@ -135,7 +153,7 @@ export function construireMuscu(contenu, etat, {
   if (tient(complete)) return complete;
   if (debut) {
     if (numero < 3) return null;
-    const legere = composer('26', normale.map(c => ({ ...c, limite: V.semaines_3_4.series })), [], programme.echauffement_muscu, ECHAUFFEMENT_S);
+    const legere = composer('26', normale.map(c => ({ ...c, limite: V.semaines_3_4.series })), [], programme.echauffement_muscu, ECHAUFFEMENT_S, V.semaines_3_4.series / infosSemaine(programme, numero).series);
     return tient(legere) ? legere : null;
   }
   if (numero === programme.duree_semaines) return null;

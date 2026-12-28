@@ -185,13 +185,16 @@ export async function lancer({ racine }) {
   async function abattre() {
     if (processus.exitCode !== null) return;
     const parti = new Promise(r => processus.once('exit', r));
-    if (process.platform === 'win32') {
-      // taskkill se plaint si un sous-processus finit avant lui : seul compte l'arrêt de Chrome, vérifié ensuite
-      try { execFileSync('taskkill', ['/pid', String(processus.pid), '/t', '/f'], { stdio: 'ignore' }); } catch { /* voir plus bas */ }
-    } else processus.kill('SIGKILL');
+    // taskkill échoue parfois, et laisse Chrome ouvert, si un sous-processus finit en même temps : insister jusqu'à l'arrêt
+    const frapper = () => {
+      if (process.platform !== 'win32') return processus.kill('SIGKILL');
+      try { execFileSync('taskkill', ['/pid', String(processus.pid), '/t', '/f'], { stdio: 'ignore' }); } catch { /* au prochain essai */ }
+    };
+    frapper();
+    const insister = setInterval(frapper, 500);
     let trop;
     const limite = new Promise((_, non) => { trop = setTimeout(() => non(new Error('Chrome ne s’arrête pas')), 5000); });
-    await Promise.race([parti, limite]).finally(() => clearTimeout(trop));
+    await Promise.race([parti, limite]).finally(() => { clearInterval(insister); clearTimeout(trop); });
   }
 
   async function tuer() {

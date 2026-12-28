@@ -15,7 +15,7 @@ export default async function exercices({ racine, aller, suite: [ex, vue], rafra
   const { programme } = s.contenu, positions = positionsDe(programme, s.etat);
   const entete = (titre, retour, ...reste) => el('header', { class: 'entete' }, bouton('Retour', () => aller(retour), { classe: 'lien' }), el('h1', {}, titre), ...reste);
   if (!programme.exercices[ex]) {
-    const groupes = Map.groupBy(Object.entries(programme.exercices), ([, x]) => x.groupe ?? 'autres');
+    const groupes = Map.groupBy(Object.entries(programme.exercices).filter(([cle, x]) => !x.ancien || s.etat.exercices[cle]?.fait), ([, x]) => x.groupe ?? 'autres');
     const tuile = ([cle, x]) => {
       const geste = gesteDe(cle, positions[cle] ?? 0);
       return el('li', {}, el('button', { type: 'button', class: 'bouton tuile', 'data-ex': cle, onclick: () => aller(`exercices/${cle}`) }, geste && vignette(geste), el('strong', {}, x.nom),

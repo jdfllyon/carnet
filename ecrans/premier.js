@@ -32,7 +32,7 @@ export default async function premier({ racine, aller, signaler }) {
       contenu = r.contenu;
       etapeRestauration();
     }, { classe: 'principal large', 'data-action': 'depot' });
-    page('Carnet', el('div', { class: 'scene' }, demo('pompes-sol')), el('p', { class: 'gros' }, 'Tes séances et tes repas, expliqués pas à pas.'),
+    page('Carnet', el('div', { class: 'scene' }, demo('developpe-sol')), el('p', { class: 'gros' }, 'Tes séances et tes repas, expliqués pas à pas.'),
       carte('Le contenu', el('p', {}, 'Il faut ton programme pour commencer : depuis ton dépôt privé, avec un jeton, ou depuis un fichier.'),
         jeton, chercher,
         choisirFichier('Choisir le fichier contenu.json', async texte => {

@@ -44,7 +44,7 @@ export default async function seances({ racine, aller }) {
   }
 
   function image(genre) {
-    const geste = { muscu: gesteDe('pompes', 3), cindy: 'squat' }[genre] ?? 'rameur';
+    const geste = { muscu: 'developpe-sol', cindy: 'squat' }[genre] ?? 'rameur';
     return vignette(geste);
   }
   function treize() {

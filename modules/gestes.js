@@ -3,11 +3,13 @@
 const PAR_EXERCICE = {
   pompes: ['pompes-plan', 'pompes-chaise', 'pompes-marche', 'pompes-sol', 'pompes-poignees', 'pompes-elastique'],
   pompes_pieds_sureleves: ['pompes-chaise', 'pompes-pieds', 'pompes-pieds-poignees'],
+  developpe_debout: ['developpe-debout'], developpe_sol: ['developpe-sol'], developpe_incline: ['developpe-incline'],
+  enroule_sac: ['enroule-sac', 'enroule-sac-haut'], planche_sac: ['planche-sac-genoux', 'planche-sac'], dead_bug: ['dead-bug', 'dead-bug-sac'],
   ecartes: ['ecartes'], ecartes_inverses: ['ecartes-inverses'],
   rowing_un_bras: ['rowing-un-bras'], rowing_assis: ['rowing-assis'], tractions: ['tractions-elastique', 'tractions'],
   fentes: ['fente-arriere', 'fente-bulgare'], pont_fessier: ['pont-deux-pieds', 'pont-une-jambe'], squats: ['squat'],
   releves_genoux: ['releves-genoux', 'releves-jambes', 'releves-suspendu'], gainage_creux: ['creux-genoux', 'creux-bras-corps', 'gainage-creux'],
-  planche: ['planche', 'planche-avancee', 'roue'], roue: ['roue'], gainage_lateral: ['lateral-genoux', 'lateral-pieds', 'lateral-jambe'],
+  planche: ['planche', 'planche-avancee', 'roue'], roue: ['roue-repere', 'roue'], gainage_lateral: ['lateral-genoux', 'lateral-pieds', 'lateral-jambe'],
   rameur_facile: ['rameur'], rameur: ['rameur'], cercles_de_bras: ['cercles-bras'], pompes_contre_un_mur: ['pompes-mur'],
 };
 
@@ -57,7 +59,46 @@ const releves = (depart, geste, facile, eviter = 'Le bas du dos qui se décolle 
   eviter: [eviter, 'Lancer les jambes : le mouvement est lent.'], sentir: 'Le bas du ventre.', facile,
 });
 
+const enroule = (depart, geste, facile) => ({
+  muscles: 'Ventre', cle: 'Enroule le dos, ne tire pas sur la nuque', depart: ['Allonge-toi sur le dos, genoux pliés, pieds à plat.', ...depart], geste: [...geste, 'Redescends lentement, une vertèbre après l’autre.'], souffle: 'Souffle en montant, inspire en descendant.',
+  eviter: ['T’asseoir complètement : le bas du dos reste au sol.', 'Pousser le menton contre la poitrine : regarde vers le plafond.'], sentir: 'Le haut et le milieu du ventre.', facile,
+});
+const glisse = (depart, facile) => ({
+  muscles: 'Ventre et côtés du ventre', cle: 'Le bassin ne tourne pas', depart: ['Pose les mains au sol sous les épaules, bras tendus.', ...depart, 'Place le sac au sol, juste à côté de ta main gauche.'],
+  geste: ['Passe la main droite sous le buste et attrape le sac.', 'Tire-le jusqu’à droite, puis repose la main.', 'Recommence avec la main gauche. Chaque passage du sac compte pour une fois.'], souffle: 'Souffle en tirant le sac, inspire en changeant de main.',
+  eviter: ['Le bassin qui se tourne ou qui monte.', 'Le bas du dos qui se creuse.'], sentir: 'Tout le ventre, qui empêche le corps de tourner.', facile,
+});
+const insecte = (depart, geste, facile) => ({
+  muscles: 'Ventre', cle: 'Bas du dos collé au sol', depart: ['Allonge-toi sur le dos.', ...depart, DOS_COLLE], geste, souffle: 'Souffle en allongeant, inspire en revenant.',
+  eviter: ['Le bas du dos qui se décolle : allonge la jambe moins loin.', 'Aller vite : compte deux secondes pour descendre.'], sentir: 'Le ventre qui retient le bas du dos.', facile,
+});
+const rouler = (depart, geste, facile) => ({
+  muscles: 'Ventre et épaules', cle: 'Ventre serré, dos jamais creusé', depart: ['À genoux sur un tapis, tiens la roue sous les épaules.', ...depart, 'Serre le ventre et les fessiers.'], geste, souffle: 'Inspire en partant, souffle en revenant.',
+  eviter: ['Aller trop loin : quelques centimètres de plus suffisent d’une séance à l’autre.', 'Creuser le bas du dos.'], sentir: 'Le ventre, jamais le bas du dos.', facile,
+});
+
 export const EXPLICATIONS = {
+  'developpe-debout': {
+    muscles: 'Poitrine et arrière des bras', cle: 'Pousse droit devant toi', depart: ['Passe l’élastique dans le haut du dos et sous les bras.', 'Prends une extrémité dans chaque main, mains à côté de la poitrine.', 'Avance un pied : tu ne dois pas être tiré en arrière.'],
+    geste: ['Pousse les mains droit devant toi, en les rapprochant.', 'Serre la poitrine une seconde, bras presque tendus.', 'Reviens lentement, sans laisser l’élastique te ramener.'], souffle: 'Souffle en poussant, inspire en revenant.',
+    eviter: ['Les coudes qui passent loin derrière le buste : l’avant de l’épaule ne doit pas tirer.', 'Hausser les épaules.', 'Un élastique fissuré ou entaillé : jette-le.'], sentir: 'La poitrine, puis l’arrière des bras.', facile: 'Prends l’élastique plus léger, ou laisse-lui un peu plus de longueur.',
+  },
+  'developpe-sol': {
+    muscles: 'Poitrine et arrière des bras', cle: 'Le sac au-dessus de la poitrine', depart: ['Ferme bien le sac, puis allonge-toi, genoux pliés, le sac posé sur toi.', 'Prends-le par les côtés, une main de chaque côté.', 'Garde les coudes à 45° du buste, omoplates serrées contre le sol.'],
+    geste: ['Pousse le sac vers le plafond, jusqu’à avoir les bras tendus.', 'Redescends lentement, jusqu’à poser les coudes au sol.', 'Marque un petit arrêt, puis repousse.'], souffle: 'Souffle en poussant, inspire en descendant.',
+    eviter: ['Le sac au-dessus du visage.', 'Laisser tomber les coudes au sol.', 'Une charge qui bouge dans le sac : cale-la.'], sentir: 'La poitrine et l’arrière des bras.', facile: 'Enlève du poids dans le sac.',
+  },
+  'developpe-incline': {
+    muscles: 'Haut de la poitrine, épaules et arrière des bras', cle: 'Pousse vers le haut et l’avant', depart: ['Garde tes chaussures, un pied devant l’autre.', 'Coince l’élastique sous le milieu du pied arrière.', 'Amène les mains devant le haut de la poitrine, le visage hors de l’axe de l’élastique.'],
+    geste: ['Pousse les mains vers le haut et l’avant, comme vers le haut d’un mur.', 'Reviens lentement jusqu’à la poitrine.'], souffle: 'Souffle en poussant, inspire en revenant.',
+    eviter: ['Cambrer le bas du dos : serre le ventre et les fessiers.', 'Lever le talon arrière : l’élastique peut glisser et te frapper.'], sentir: 'Le haut de la poitrine et l’avant des épaules.', facile: 'Prends l’élastique plus léger.',
+  },
+  'enroule-sac': enroule(['Pose le sac sur le haut de la poitrine et tiens-le à deux mains.'], ['Décolle la tête, puis les épaules, en enroulant le haut du dos.', 'Serre le ventre une seconde en haut.'], 'Enlève du poids, ou garde les bras croisés sans sac.'),
+  'enroule-sac-haut': enroule(['Tiens le sac bras tendus, au-dessus de la poitrine.'], ['Pousse le sac vers le plafond en décollant les épaules.', 'Serre le ventre une seconde en haut, bras toujours tendus.'], 'Ramène le sac sur la poitrine.'),
+  'planche-sac-genoux': glisse(['Pose les genoux au sol, un peu en arrière : corps droit de la tête aux genoux.'], 'Prends un sac plus léger, ou écarte les genoux.'),
+  'planche-sac': glisse(['Tends les jambes, pieds plus larges que les hanches.'], 'Pose les genoux au sol.'),
+  'dead-bug': insecte(['Tends les bras vers le plafond.', 'Monte les genoux au-dessus des hanches, pliés à angle droit.'], ['Allonge en même temps un bras derrière la tête et la jambe opposée, jusqu’à frôler le sol.', 'Reviens au départ, puis change de côté.'], 'Allonge seulement la jambe.'),
+  'dead-bug-sac': insecte(['Tiens le sac bras tendus au-dessus de la poitrine.', 'Monte les genoux au-dessus des hanches, pliés à angle droit.'], ['Garde le sac immobile et allonge une jambe jusqu’à frôler le sol.', 'Reviens au départ, puis change de jambe.'], 'Repose le sac et reprends la version bras et jambe opposés.'),
   'pompes-mur': pompes(['Mets-toi face à un mur, à une longueur de bras, mains à hauteur de poitrine.']),
   'pompes-plan': pompes(['Pose les mains au bord d’un plan de travail stable, un peu plus larges que les épaules.', 'Recule les pieds.']),
   'pompes-chaise': pompes(['Cale une chaise contre un mur : elle ne doit pas pouvoir glisser.', 'Pose les mains à plat sur l’assise et recule les pieds.']),
@@ -70,7 +111,7 @@ export const EXPLICATIONS = {
   ecartes: {
     muscles: 'Poitrine', cle: 'Coudes un peu fléchis', depart: ['Debout, passe l’élastique dans le haut du dos.', 'Prends une extrémité dans chaque main, bras ouverts, coudes un peu fléchis.'],
     geste: ['Rapproche les mains devant toi, comme pour serrer un gros arbre.', 'Reviens lentement, bras ouverts à hauteur de poitrine.'], souffle: 'Souffle en fermant les bras, inspire en les ouvrant.',
-    eviter: ['Partir trop loin en arrière : l’avant de l’épaule ne doit pas tirer.', 'Plier et tendre les coudes : l’angle ne change pas.'], sentir: 'La poitrine, au milieu.', facile: 'Prends l’élastique plus léger, ou ouvre moins les bras.',
+    eviter: ['Les mains qui passent derrière le buste : l’avant de l’épaule ne doit pas tirer.', 'Plier et tendre les coudes : l’angle ne change pas.'], sentir: 'La poitrine, au milieu.', facile: 'Prends l’élastique plus léger, ou ouvre moins les bras.',
   },
   'ecartes-inverses': {
     muscles: 'Arrière des épaules et haut du dos', cle: 'Serre les omoplates', depart: ['Debout, tiens l’élastique devant toi, à hauteur d’épaules.', 'Bras presque tendus, épaules basses.'],
@@ -106,11 +147,8 @@ export const EXPLICATIONS = {
   'gainage-creux': creux(['Jambes tendues, bras tendus derrière la tête.'], ['Décolle les bras, les épaules et les jambes.', 'Tiens : ton corps forme une coque de bateau.'], 'Ramène les bras le long du corps.'),
   planche: planche(['Pose les avant-bras au sol, coudes sous les épaules.'], 'Pose les genoux au sol.'),
   'planche-avancee': planche(['Pose les avant-bras au sol, coudes un peu en avant des épaules.'], 'Ramène les coudes sous les épaules.'),
-  roue: {
-    muscles: 'Ventre et épaules', cle: 'Ventre serré, dos jamais creusé', depart: ['À genoux sur un tapis, tiens la roue sous les épaules.', 'Serre le ventre et les fessiers.'],
-    geste: ['Fais rouler la roue devant toi, lentement.', 'Arrête-toi avant que le bas du dos se creuse.', 'Reviens en tirant avec le ventre.'], souffle: 'Inspire en partant, souffle en revenant.',
-    eviter: ['Aller trop loin : quelques centimètres suffisent au début.', 'Creuser le bas du dos.'], sentir: 'Le ventre, jamais le bas du dos.', facile: 'Roule vers un mur, qui t’arrête avant d’aller trop loin.',
-  },
+  'roue-repere': rouler(['Pose un repère bas devant toi, par exemple un livre, à une main de la roue pour commencer.'], ['Fais rouler la roue lentement jusqu’au repère.', 'Reviens en tirant avec le ventre.', 'Éloigne le repère petit à petit, d’une séance à l’autre.'], 'Rapproche le repère.'),
+  roue: rouler([], ['Fais rouler la roue devant toi, lentement.', 'Arrête-toi avant que le bas du dos se creuse.', 'Reviens en tirant avec le ventre.'], 'Remets un repère au sol pour aller moins loin.'),
   'lateral-genoux': lateral('Plie les genoux, pieds derrière toi.', ['Monte les hanches jusqu’à former une ligne droite de la tête aux genoux.', 'Tiens.'], 'Tiens moins longtemps.'),
   'lateral-pieds': lateral('Tends les jambes, pieds l’un sur l’autre.', ['Monte les hanches jusqu’à former une ligne droite de la tête aux pieds.', 'Tiens.'], 'Pose les genoux au sol.'),
   'lateral-jambe': lateral('Tends les jambes et monte les hanches.', ['Lève la jambe du haut, tendue.', 'Tiens, sans laisser descendre les hanches.'], 'Repose la jambe du haut.'),

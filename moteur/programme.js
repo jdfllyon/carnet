@@ -53,6 +53,9 @@ export function chargeDe(programme, ex, position) {
   return typeof c === 'string' ? c : c[niveauDe(programme, ex, position)] ?? null;
 }
 
+/** Séries réglées semaine par semaine : {1: 1, 3: 2} vaut 1 dès la semaine 1, 2 dès la semaine 3. */
+const seriesDes = (des, numero) => Object.entries(des ?? {}).filter(([n]) => numero >= n).sort(([a], [b]) => a - b).at(-1)?.[1];
+
 /**
  * Exercices d'une séance A ou B pour une semaine donnée, matériel pris en compte.
  * positions : { exercice: position }, pour les exercices qui en remplacent un autre à partir d'un niveau.
@@ -71,10 +74,11 @@ export function exercicesSeance(programme, modele, numero, { materiel = {}, posi
         const { materiel: _, des_niveau: __, ...remplace } = alt;
         e = { repos_s: ligne.repos_s, ...remplace };
       }
-      const remplacant = programme.exercices[e.ex].remplacant;
-      if (remplacant && (materiel.elastique_tour_de_pied === false || manque(e.ex))) {
+      const { remplacant: autre, sans_elastique } = programme.exercices[e.ex];
+      const remplacant = manque(e.ex) ? sans_elastique ?? autre : materiel.elastique_tour_de_pied === false ? autre : null;
+      if (remplacant) {
         const modeleDe = MODELES.map(m => section[m].find(x => x.ex === remplacant)).find(Boolean);
-        e = { ...modeleDe, series: e.series };
+        e = { ...modeleDe, series: e.series, series_des: e.series_des };
       }
       if (manque(e.ex)) return null;
       const niveau = niveauDe(programme, e.ex, positions[e.ex] ?? 0);
@@ -83,7 +87,7 @@ export function exercicesSeance(programme, modele, numero, { materiel = {}, posi
         ex: e.ex,
         nom: programme.exercices[e.ex].nom,
         groupe: programme.exercices[e.ex].groupe,
-        series: series ?? e.series,
+        series: seriesDes(e.series_des, numero) ?? series ?? e.series,
         min: (e.reps ?? e.tenue_s)[0],
         max: (e.reps ?? e.tenue_s)[1],
         tenue: !e.reps,

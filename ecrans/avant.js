@@ -135,7 +135,7 @@ export default async function avant({ racine, aller, signaler, suite: [place, mo
   function liste(m) {
     const vus = [...new Map(m.etapes.map(e => [e.ex, e])).values()];
     return el('ul', { class: 'vignettes' }, vus.map(e => {
-      const geste = gesteDe(e.ex, e.position, e.mur), dedans = [geste && vignette(geste), el('strong', {}, e.nom), el('small', {}, `${e.sur} séries de ${texteReps(e)}`)];
+      const geste = gesteDe(e.ex, e.position, e.mur), dedans = [geste && vignette(geste), el('strong', {}, e.nom), el('small', {}, `${e.sur} série${e.sur > 1 ? 's' : ''} de ${texteReps(e)}`)];
       return el('li', {}, geste ? bouton(dedans, () => ouvrirGeste(geste, e.nom), { classe: 'tuile', 'data-geste': geste }) : dedans);
     }));
   }

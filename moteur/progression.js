@@ -168,7 +168,7 @@ export function propositions(contenu, etat, semaine, { modele, jour, courbatures
   };
 
   if (enDebut(semaine)) {
-    const x = e.exercices.pompes;
+    const x = exercicesSeance(programme, modele, semaine.numero, { materiel }).some(y => y.ex === 'pompes') ? e.exercices.pompes : null;
     const possible = semaine.numero >= 3 && x?.position === 0 && x.fait > 0 && !x.mur && !x.bloque && courbatures?.pectoraux === 'finies_tot';
     return possible ? [changement('pompes', 1, 'monter', 'courbatures finies en moins de 3 jours')] : [];
   }
