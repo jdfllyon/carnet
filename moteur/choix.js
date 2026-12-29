@@ -27,9 +27,11 @@ export function avisJournee(contenu, journee, { stock = [], mange = [], reglages
   const dire = (quoi, niveau, plus = {}) => raisons.push({ quoi, niveau, ...plus });
   const vrais = manges(journee, notes), total = additionner(vrais.map(x => x.valeurs));
 
+  // un repas dehors est estimé : l'avis reste mesuré, et des protéines inconnues ne sont pas des protéines qui manquent
+  const estime = vrais.some(x => x.dehors), fort = estime ? 'moyen' : 'non';
   const ecart = total.kcal - b.cible;
-  if (Math.abs(ecart) > TOLERANCE + 1e-6) dire(ecart > 0 ? 'trop' : 'peu', Math.abs(ecart) > ECART_FORT ? 'non' : 'moyen', { kcal: Math.round(ecart) });
-  if (total.proteines < b.proteines_min - 1e-6) dire('proteines', total.proteines < 0.9 * b.proteines_min ? 'non' : 'moyen', { g: Math.ceil(b.proteines_min - total.proteines) });
+  if (Math.abs(ecart) > TOLERANCE + 1e-6) dire(ecart > 0 ? 'trop' : 'peu', Math.abs(ecart) > ECART_FORT ? fort : 'moyen', { kcal: Math.round(ecart) });
+  if (total.proteines < b.proteines_min - 1e-6 && !vrais.some(x => x.dehors && x.valeurs.proteines == null)) dire('proteines', total.proteines < 0.9 * b.proteines_min ? fort : 'moyen', { g: Math.ceil(b.proteines_min - total.proteines) });
 
   const avant = depart(contenu, stock, mange, journee.jour, semaine.lundi);
   const du_jour = vrais.reduce((c, x) => (F.has(x.recette) ? ajouter(c, apports(contenu, F.get(x.recette).recette, x.sans)) : c), { legumes_secs: 0, oeufs: 0, soja: 0, fromage: 0 });
@@ -53,7 +55,7 @@ export function avisJournee(contenu, journee, { stock = [], mange = [], reglages
     if (m === 'dejeuner' && !emportable(recette, r)) dire('emporter', 'non', { moments: [m] });
     if (m === 'diner' && !x.portion && recette.actif_min > LONGUE_MIN) dire('longue', 'moyen', { moments: [m], min: recette.actif_min });
   }
-  return { niveau: pire(raisons), raisons, total, semaine: { oeufs: comptes.oeufs, soja: comptes.soja, fromage: comptes.fromage }, limites };
+  return { niveau: pire(raisons), raisons, total, estime, semaine: { oeufs: comptes.oeufs, soja: comptes.soja, fromage: comptes.fromage }, limites };
 }
 
 /** La journée avec un plat choisi : les quantités des repas pas encore mangés sont réglées à nouveau. */

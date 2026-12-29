@@ -5,7 +5,7 @@ import { besoins } from '../moteur/energie.js';
 import { journeesTypes } from '../moteur/courses.js';
 import { prevoirJournee, semaineRepas } from '../moteur/repas.js';
 import { cuisiner } from '../moteur/stock.js';
-import { annuler, autreQuantite, dehors, aliment, autreRecette, saute, lundisDeLAnnee, noterEntree, partsManquantes, totalJour, TAILLES_DEHORS } from '../moteur/saisie.js';
+import { annuler, autreQuantite, aliment, autreRecette, saute, lundisDeLAnnee, noterEntree, partsManquantes, totalJour } from '../moteur/saisie.js';
 
 const c = contenuRepas(), JOUR = '2027-01-04';
 const vide = { stock: [], mange: [] };
@@ -50,18 +50,6 @@ test('un repas sauté compte zéro, sans rien d’inconnu', () => {
   assert.equal(e.nom, 'Rien mangé');
   const t = totalJour([e]);
   assert.deepEqual([t.kcal, t.proteines, t.au_moins, t.estimee], [0, 0, [], false]);
-});
-
-test('repas dehors : calories estimées, le reste inconnu', () => {
-  assert.deepEqual(TAILLES_DEHORS.map(t => t.kcal), [500, 750, 1000]);
-  const e = dehors('diner', 'normal');
-  assert.equal(e.recette, null);
-  assert.equal(e.valeurs.kcal, 750);
-  assert.equal(e.valeurs.proteines, null);
-  const t = totalJour([e]);
-  assert.equal(t.kcal, 750);
-  assert.ok(t.estimee);
-  assert.ok(t.au_moins.includes('proteines'));
 });
 
 test('un aliment de la table', () => {

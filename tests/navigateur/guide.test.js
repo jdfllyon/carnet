@@ -20,14 +20,14 @@ test('le guide', options, async t => {
   await t.test('à la première ouverture, page après page, jusqu’à l’écran du jour', async () => {
     await o.visible('.ecran-guide [data-page="0"]');
     const titres = [];
-    for (let n = 0; n < 7; n++) {
+    for (let n = 0; n < 8; n++) {
       await o.visible(`[data-page="${n}"]`);
       titres.push(await lire(o, () => document.querySelector('#ecran h1').textContent));
-      assert.ok(await lire(o, () => !!document.querySelector('.apercu .montre')) || n === 6, titres.at(-1));
+      assert.ok(await lire(o, () => !!document.querySelector('.apercu .montre')) || n === 7, titres.at(-1));
       await capture(o, `guide-${n + 1}`);
       await o.action('suite-guide');
     }
-    assert.equal(new Set(titres).size, 7);
+    assert.equal(new Set(titres).size, 8);
     await o.visible('.ecran-aujourdhui');
   });
   await t.test('il ne revient pas, sauf à la demande', async () => {

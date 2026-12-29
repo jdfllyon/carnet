@@ -5,18 +5,8 @@ import { ajouterJours, lundiDe } from './dates.js';
 import { additionner, NUTRIMENTS, quantites, trouver, valeursDe } from './energie.js';
 import { noter, semaineRepas } from './repas.js';
 
-export const TAILLES_DEHORS = [
-  { id: 'leger', nom: 'léger', kcal: 500 }, { id: 'normal', nom: 'normal', kcal: 750 }, { id: 'copieux', nom: 'copieux', kcal: 1000 },
-];
-
-const libre = (moment, champs) => ({ moment, recette: null, portion: null, cuisson: null, sans: [], ...champs });
-
-/** Repas dehors : seules les calories sont estimées, le reste manque. */
-export function dehors(moment, taille) {
-  const t = TAILLES_DEHORS.find(x => x.id === taille);
-  const valeurs = Object.fromEntries(NUTRIMENTS.map(n => [n, null]));
-  return libre(moment, { nom: `Repas dehors, ${t.nom}`, dehors: taille, valeurs: { ...valeurs, kcal: t.kcal, ingredients: [], au_moins: NUTRIMENTS.filter(n => n !== 'kcal') } });
-}
+/** Une entrée sans recette. */
+export const libre = (moment, champs) => ({ moment, recette: null, portion: null, cuisson: null, sans: [], ...champs });
 
 /** Rien mangé à ce moment : zéro, et non une réponse qui manque. */
 export const saute = moment =>

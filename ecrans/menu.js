@@ -3,10 +3,12 @@
 import { bouton, carte, el } from '../modules/elements.js';
 import { entreesDe, menuDuJour, noterRepas, situationRepas } from '../modules/table.js';
 import { assiette } from '../modules/assiette.js';
+import { icone } from '../modules/icones.js';
 import { MOMENTS } from '../moteur/repas.js';
 import { totalJour } from '../moteur/saisie.js';
 import { trouver } from '../moteur/energie.js';
-import { detailQuantites, enOrdre, feuilleChanger, feuilleSaisie, grammes, LIEUX, nomAliment, NOMS_MOMENTS, nomRepas, resume, texteValeurs } from './repas-commun.js';
+import { feuilleDehors } from './dehors.js';
+import { detailQuantites, enOrdre, feuilleChanger, feuilleSaisie, grammes, LIEUX, nomAliment, NOMS_MOMENTS, nomRepas, platDe, resume, texteValeurs } from './repas-commun.js';
 
 /** La carte « Repas » d'aujourd'hui. `apres` redessine, `copie` envoie une fois la journée complète. */
 export async function carteRepas(s, { apres, copie, changer }) {
@@ -27,7 +29,7 @@ export async function carteRepas(s, { apres, copie, changer }) {
     const note = notes[r.moment], montre = note ?? r;
     return el('li', { class: note ? 'note' : '', 'data-moment': r.moment },
       el('button', { type: 'button', class: 'ligne-repas', 'data-repas': r.moment, onclick: () => feuilleSaisie(s, s.jour, note ?? r, fini) },
-        el('span', { class: 'marque', 'aria-label': note ? 'noté' : 'à manger' }, assiette(trouver(c, montre.recette)), note && el('i', {}, '✓')),
+        el('span', { class: 'marque', 'aria-label': note ? 'noté' : 'à manger' }, assiette(platDe(c, montre)), note && el('i', {}, '✓')),
         el('span', {}, el('small', {}, NOMS_MOMENTS[r.moment]), el('strong', {}, nomRepas(c, montre)),
           el('small', {}, note ? texteValeurs(note.valeurs, s.reglages) : resume(c, ou(r))))),
       !note && changer && bouton('Changer', () => feuilleChanger(s, menu, r.moment, changer), { classe: 'lien petit', 'data-changer': r.moment }));
@@ -43,6 +45,7 @@ export async function carteRepas(s, { apres, copie, changer }) {
       copie();
       await apres();
     }, { classe: 'principal', seul: true, 'data-action': 'tout-mange' }),
+    bouton([icone('assiette'), 'J’ai mangé dehors'], () => feuilleDehors(s, s.jour, null, fini), { classe: 'avec-icone', 'data-action': 'mange-dehors' }),
     menu.fete && el('p', {}, texteFete(c, menu)));
 }
 

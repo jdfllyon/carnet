@@ -5,8 +5,10 @@ import { entreesDe, noterRepas, annulerRepas, optionsDe } from '../modules/table
 import { tuilePlat } from './tuile-plat.js';
 import { trouver } from '../moteur/energie.js';
 import { MOMENTS } from '../moteur/repas.js';
-import { aliment, autreQuantite, autreRecette, dehors, saute, TAILLES_DEHORS } from '../moteur/saisie.js';
+import { imageDehors } from '../moteur/dehors.js';
+import { aliment, autreQuantite, autreRecette, saute } from '../moteur/saisie.js';
 import { majuscule } from './commun.js';
+import { feuilleDehors } from './dehors.js';
 
 export const NOMS_MOMENTS = { petit_dejeuner: 'Petit-déjeuner', dejeuner: 'Déjeuner', collation: 'Collation', diner: 'Dîner' };
 export const LIEUX = { frigo: 'au réfrigérateur', congelateur: 'au congélateur' };
@@ -25,6 +27,11 @@ export function texteValeurs(v, reglages) {
 export const grammes = g => `${milliers(Math.round(g))} g`;
 export const nomAliment = (contenu, code) => contenu.aliments[code].nom;
 export const ligneAliment = (contenu, l) => `${nomAliment(contenu, l.aliment).toLowerCase()} ${grammes(l.g)}`;
+
+/** Ce que dessine l'assiette d'un repas : la recette, ou le plat approchant d'un repas dehors. */
+export const platDe = (contenu, r) => (r.dehors ? { image: imageDehors(r.dehors) } : trouver(contenu, r.recette));
+/** Ce qui se prépare la veille, sans les repas déjà notés ou pris dehors. */
+export const sansNotes = (menu, notes = {}) => ({ ...menu, a_sortir: menu.a_sortir.filter(x => !notes[x.moment]), a_preparer: menu.a_preparer.filter(x => !notes[x.moment]) });
 
 export const nomRepas = (contenu, r) => r.nom ?? trouver(contenu, r.recette)?.nom ?? r.recette;
 
@@ -76,9 +83,6 @@ export function feuilleSaisie(s, jour, repas, apres) {
         compteur('Grammes', g, v => { g = v; }, { min: 5, max: 1000, pas: piece && piece < 100 ? piece : 10, lire: grammes }),
         bouton('Noter', () => noter(aliment(c, repas.moment, code, g)), { classe: 'principal', 'data-action': 'noter-aliment' }));
     };
-    const dehorsZone = () => zone.replaceChildren(el('h3', {}, 'Repas dehors'),
-      el('div', { class: 'pile' }, TAILLES_DEHORS.map(t => bouton(s.reglages.sans_chiffres ? majuscule(t.nom) : `${majuscule(t.nom)}, environ ${t.kcal} kcal`,
-        () => noter(dehors(repas.moment, t.id)), { 'data-action': `dehors-${t.id}` }))));
     return [
       repas.recette && el('p', { class: 'titre petit' }, nomRepas(c, repas)),
       repas.recette && detailQuantites(c, repas),
@@ -88,7 +92,7 @@ export function feuilleSaisie(s, jour, repas, apres) {
         repas.recette && bouton('Autre quantité', autre, { 'data-action': 'autre-quantite' }),
         bouton('Autre recette', recettes, { 'data-action': 'autre-recette' }),
         bouton('Un aliment', chercher, { 'data-action': 'autre-aliment' }),
-        bouton('Repas dehors', dehorsZone, { 'data-action': 'dehors' }),
+        bouton('Repas dehors', () => { fermer(); feuilleDehors(s, jour, repas.moment, apres); }, { 'data-action': 'dehors' }),
         !repas.saute && bouton('Rien mangé', () => noter(saute(repas.moment)), { 'data-action': 'saute' }),
         deja && bouton('Annuler la saisie', async () => { fermer(); await annulerRepas(jour, repas.moment); await apres(); }, { 'data-action': 'annuler-saisie' })),
       zone];

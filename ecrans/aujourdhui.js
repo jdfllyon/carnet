@@ -10,6 +10,7 @@ import { dansLOrdre, seancesOuvertes } from '../moteur/etat.js';
 import { apercu, majuscule, nomChoix, nomSeance, nomSemaine } from './commun.js';
 import { choisirAutre } from './changer.js';
 import { carteRepas, preparation } from './menu.js';
+import { sansNotes } from './repas-commun.js';
 import { achetes, garderChoix, majJournee, situationRepas } from '../modules/table.js';
 
 // Le caractère « roue dentée » dépend des polices du téléphone : on la dessine.
@@ -110,7 +111,7 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
     const c = carte('Demain', el('p', { class: 'titre petit' }, p.ferme ? 'Séances fermées' : nomChoix(p.choix)),
       el('div', { class: 'rangee' }, el('span', { class: 'doux' }, prevue.type === 'travail' ? 'journée travaillée' : 'journée libre'),
         bouton('Changer', () => aller(`demain/${prevue.type}`), { classe: 'lien' })),
-      r && prevue.menu && preparation(r.contenu, prevue.menu, achetes(r, jour)));
+      r && prevue.menu && preparation(r.contenu, sansNotes(prevue.menu, prevue.mange), achetes(r, jour)));
     c.dataset.demain = '';
     return c;
   }

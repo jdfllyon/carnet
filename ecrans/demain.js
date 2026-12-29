@@ -4,11 +4,10 @@ import { aujourdhui, copier, proposition, situation } from '../modules/carnet.js
 import { ajouterJours, ecrireJour } from '../moteur/dates.js';
 import { apercu, majuscule, nomChoix } from './commun.js';
 import { listeAutres, TEMPS } from './changer.js';
-import { detailQuantites, feuilleChanger, NOMS_MOMENTS, nomRepas, resume, texteValeurs } from './repas-commun.js';
+import { detailQuantites, feuilleChanger, NOMS_MOMENTS, nomRepas, platDe, resume, sansNotes, texteValeurs } from './repas-commun.js';
 import { assiette } from '../modules/assiette.js';
-import { trouver } from '../moteur/energie.js';
 import { preparation } from './menu.js';
-import { achetes, majJournee, menuDe, situationRepas, sortirParts, typeDe } from '../modules/table.js';
+import { achetes, entreesDe, majJournee, menuDe, situationRepas, sortirParts, typeDe } from '../modules/table.js';
 
 export default async function demain({ racine, aller, signaler, suite: [demande] }) {
   const s = await situation(ajouterJours(aujourdhui(), 1));
@@ -32,7 +31,8 @@ export default async function demain({ racine, aller, signaler, suite: [demande]
       r && carteMenu(),
       bouton('C’est bon', async () => {
         await majJournee(s.jour, { type, minutes, place, ...(menu && { menu, choix: plats }) });
-        if (menu?.a_sortir.length) await sortirParts(aujourdhui(), menu.a_sortir.map(x => x.portion));
+        const sortir = menu ? sansNotes(menu, entreesDe(r, s.jour)).a_sortir : [];
+        if (sortir.length) await sortirParts(aujourdhui(), sortir.map(x => x.portion));
         copier(signaler);
         aller('aujourdhui');
       }, { classe: 'principal large', disabled: !p || (r && !menu && !erreur), seul: true, 'data-action': 'valider' })));
@@ -48,14 +48,14 @@ export default async function demain({ racine, aller, signaler, suite: [demande]
   function carteMenu() {
     if (pourType !== type) { menu = null; erreur = null; calculer(); return carte('Repas', el('p', { class: 'doux' }, 'Calcul des repas…')); }
     if (erreur) return carte('Repas', el('p', {}, `${erreur}. Vérifie les réglages des repas.`));
-    const c = r.contenu;
+    const c = r.contenu, notes = entreesDe(r, s.jour);
     return el('section', { class: 'carte repas' },
       el('div', { class: 'tete-carte' }, el('h2', { class: 'etiquette' }, 'Repas'), el('span', { class: 'doux' }, texteValeurs(menu.total, r.reglages))),
-      el('ul', { class: 'menu' }, menu.repas.map(x => el('li', { 'data-moment': x.moment },
-        el('div', { class: 'ligne-repas' }, el('span', { class: 'marque' }, assiette(trouver(c, x.recette))), el('span', {}, el('small', {}, NOMS_MOMENTS[x.moment]), el('strong', {}, nomRepas(c, x)), el('small', {}, resume(c, x))),
+      el('ul', { class: 'menu' }, menu.repas.map(x => (notes[x.moment] ? el('li', { 'data-moment': x.moment }, el('div', { class: 'ligne-repas' }, el('span', { class: 'marque' }, assiette(platDe(c, notes[x.moment]))), el('span', {}, el('small', {}, NOMS_MOMENTS[x.moment]), el('strong', {}, nomRepas(c, notes[x.moment])), el('small', {}, 'dehors')))) : el('li', { 'data-moment': x.moment },
+        el('div', { class: 'ligne-repas' }, el('span', { class: 'marque' }, assiette(platDe(c, x))), el('span', {}, el('small', {}, NOMS_MOMENTS[x.moment]), el('strong', {}, nomRepas(c, x)), el('small', {}, resume(c, x))),
           bouton('Changer', () => feuilleChanger(r, menu, x.moment, o => { menu = { ...o.journee, cle: menu.cle }; plats = { ...plats, [x.moment]: o.repas.recette }; dessiner(); }), { classe: 'lien petit', 'data-changer': x.moment })),
-        el('details', {}, el('summary', {}, 'Quantités'), detailQuantites(c, x))))),
-      preparation(c, menu, achetes(r, s.jour)));
+        el('details', {}, el('summary', {}, 'Quantités'), detailQuantites(c, x)))))),
+      preparation(c, sansNotes(menu, notes), achetes(r, s.jour)));
   }
 
   function carteSeance(p) {

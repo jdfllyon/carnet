@@ -6,6 +6,7 @@ import { assiette } from '../modules/assiette.js';
 import { demo } from '../modules/demo.js';
 import { icone } from '../modules/icones.js';
 import { menuDe, optionsDe, situationRepas } from '../modules/table.js';
+import { imageDehors, PLATS_DEHORS } from '../moteur/dehors.js';
 import { trouver } from '../moteur/energie.js';
 import { grammes, nomAliment, NOMS_MOMENTS } from './repas-commun.js';
 import { tuilePlat } from './tuile-plat.js';
@@ -34,6 +35,8 @@ async function pagesRepas() {
       vue: () => apercu(el('ul', { class: 'vignettes' }, menu.repas.map(x => el('li', {}, el('span', { class: 'image-plat' }, assiette(plat(x), 110)), el('small', {}, NOMS_MOMENTS[x.moment])))), faux('Tout mangé comme prévu')) },
     { titre: 'Un plat ne te dit rien ?', texte: 'Dans l’onglet « Repas », touche une autre image. « Cohérent » veut dire que ta journée reste équilibrée. Les quantités se règlent seules.',
       vue: () => apercu(el('ul', { class: 'vignettes' }, tuiles.map((o, i) => el('li', { class: i ? 'montre' : '' }, tuilePlat(s, o, () => {})))), barre('Repas')) },
+    { titre: 'Tu manges dehors ?', texte: 'Touche « J’ai mangé dehors », puis l’image qui ressemble le plus à ton assiette. Pour l’annoncer d’avance, passe par l’onglet « Repas » : ce repas sort alors des courses.',
+      vue: () => apercu(el('ul', { class: 'vignettes' }, PLATS_DEHORS.slice(0, 4).map(p => el('li', {}, el('span', { class: 'image-plat' }, assiette({ image: imageDehors(p.id) }, 110)), el('small', {}, p.nom)))), faux('J’ai mangé dehors', 'large montre')) },
     { titre: 'Fais tes courses', texte: 'Dans l’onglet « Repas », touche « Courses ». La liste est calculée sur tes plats jusqu’à dimanche. Coche au magasin, même sans réseau.',
       vue: () => apercu(el('span', { class: 'bouton tuile montre tuile-guide' }, icone('panier', 34), el('strong', {}, 'Courses')),
         el('ul', { class: 'courses' }, articles.map((l, i) => el('li', {}, el('label', {}, el('input', { type: 'checkbox', checked: i < 2 }), el('span', {}, nomAliment(c, l.aliment)), el('small', {}, grammes(l.g))))))) },

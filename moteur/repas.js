@@ -428,7 +428,7 @@ export function dejaAchete(contenu, semaine) {
 /** Ce soir : les parts à sortir, la boîte du lendemain, les étapes qui demandent une nuit, ce qui manque aux courses. */
 function ceSoir(contenu, semaine, type, repas) {
   const prevues = new Set(recettesDe(semaine.paquet)), achete = dejaAchete(contenu, semaine);
-  const a_sortir = repas.filter(x => x.portion && x.lieu === 'congelateur').map(x => ({ portion: x.portion, recette: x.recette }));
+  const a_sortir = repas.filter(x => x.portion && x.lieu === 'congelateur').map(x => ({ moment: x.moment, portion: x.portion, recette: x.recette }));
   const a_preparer = [];
   for (const x of repas) {
     const recette = trouver(contenu, x.recette);

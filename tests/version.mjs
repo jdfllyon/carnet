@@ -19,7 +19,7 @@ export function versionApp() {
   const h = createHash('sha256');
   h.update(JSON.stringify(demosApp()));
   // fins de ligne ramenées à \n : la même version sur tout poste
-  for (const f of fichiersApp()) h.update(f).update(/\.(png|woff2)$/.test(f) ? readFileSync(racine + f) : readFileSync(racine + f, 'utf8').replaceAll('\r\n', '\n'));
+  for (const f of fichiersApp()) h.update(f).update(/\.(png|webp|woff2)$/.test(f) ? readFileSync(racine + f) : readFileSync(racine + f, 'utf8').replaceAll('\r\n', '\n'));
   h.update(readFileSync(`${racine}sw.js`, 'utf8').replaceAll('\r\n', '\n').replace(/^const (VERSION|FICHIERS|DEMOS) = .*$/gm, ''));
   return h.digest('hex').slice(0, 10);
 }

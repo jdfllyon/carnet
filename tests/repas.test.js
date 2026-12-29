@@ -127,7 +127,7 @@ describe('la veille', () => {
   test('une part du congélateur est à sortir ce soir', () => {
     const gelee = lot.filter(p => p.lieu === 'congelateur').slice(0, 1);
     const j = prevoirJournee(contenu, { jour: LUNDI, stock: gelee });
-    assert.deepEqual(j.a_sortir, [{ portion: gelee[0].id, recette: 'mijote' }]);
+    assert.deepEqual(j.a_sortir, [{ moment: 'dejeuner', portion: gelee[0].id, recette: 'mijote' }]);
   });
   test('les étapes de la veille sont annoncées quand le plat se cuisine demain', () => {
     const c = contenuRepas();

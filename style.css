@@ -426,3 +426,17 @@ img.plat { display: block; aspect-ratio: 4 / 3; object-fit: cover; border-radius
 @media (prefers-reduced-motion: reduce) { .montre { animation: none; } }
 .ecran-guide h1:focus { outline: none; }
 .bande a { display: grid; gap: 4px; color: inherit; text-decoration: none; }
+
+/* Manger dehors */
+.extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.extras .bouton { display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 8px; }
+.extras [aria-pressed=true] { border-color: var(--vert); background: var(--vert-pale); }
+.total-dehors { font-size: 1.15rem; font-weight: 700; text-align: center; }
+.total-dehors:empty { display: none; }
+.grande-assiette.petite img.plat { max-height: 190px; }
+.avec-icone { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.image-plat > .icone { color: #6B5B3E; }
+.dehors-prevu { justify-content: flex-start; }
+.dehors-prevu > span:last-child { display: grid; }
+.dehors-prevu small { text-align: left; }
+.choix.deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

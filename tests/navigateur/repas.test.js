@@ -72,7 +72,9 @@ test('une semaine de repas', options, async t => {
     await lendemain();
     await o.toucher('[data-repas="diner"]');
     await o.action('dehors');
-    await o.action('dehors-copieux');
+    await o.toucher('[data-dehors="autre"]');
+    await o.toucher('[aria-label="Taille du repas"] [data-valeur="grosse"]');
+    await o.action('noter-dehors');
     await o.nav.attendre(contient('journée estimée'));
     await toutMange(ajouterJours(LUNDI, 1));
     const d = await journee(ajouterJours(LUNDI, 1));
