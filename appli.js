@@ -21,6 +21,7 @@ const ECRANS = {   // plein : sans les onglets, pendant une séance
   suivi: { charger: () => import('./ecrans/suivi.js'), onglet: 'Suivi', icone: 'courbe' },
   demain: { charger: () => import('./ecrans/demain.js'), sous: 'aujourdhui' },
   avant: { charger: () => import('./ecrans/avant.js'), plein: true },
+  guide: { charger: () => import('./ecrans/guide.js'), plein: true },
   premier: { charger: () => import('./ecrans/premier.js'), plein: true },
   reglages: { charger: () => import('./ecrans/reglages.js'), sous: 'aujourdhui' },
   securite: { charger: () => import('./ecrans/securite.js'), sous: 'aujourdhui' },
@@ -63,6 +64,8 @@ async function montrer() {
   try {
     // Sans contenu ou sans questionnaire : le premier lancement, quelle que soit l'adresse.
     if (!await contenuActuel() || !(await base.tout('evenements')).some(e => e.type === 'questionnaire')) nom = 'premier';
+    // le guide, une seule fois, et jamais par-dessus une séance en cours
+    else if (nom === 'aujourdhui' && !await base.reglage('guide_vu') && !(await base.tout('seances')).some(x => x.en_cours)) nom = 'guide';
     const ecran = ECRANS[nom];
     jourAffiche = aujourdhui();
     document.documentElement.dataset.saison = SAISONS[new Date(Date.now()).getMonth()];

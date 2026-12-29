@@ -1,6 +1,6 @@
 // Une recette : quantités pour la part et pour le lot, étapes, valeurs par ingrédient.
 
-import { bouton, carte, el } from '../modules/elements.js';
+import { bouton, carte, el, presents } from '../modules/elements.js';
 import { cuisinerLot, situationRepas } from '../modules/table.js';
 import { NUTRIMENTS, quantites, trouver, valeursDe } from '../moteur/energie.js';
 import { semaineRepas } from '../moteur/repas.js';
@@ -20,7 +20,7 @@ export default async function recette({ racine, aller, signaler, suite: [id] }) 
   const liste = parts => el('ul', { class: 'quantites' }, quantites(r, { mois, part: parts }).map(l => el('li', {}, el('span', {}, nomAliment(c, l.aliment)), el('strong', {}, grammes(l.g)))));
   const nombre = x => (x == null ? '?' : Math.round(x).toLocaleString('fr-FR'));
 
-  racine.append(
+  racine.append(...presents(
     el('header', { class: 'entete' }, bouton('Retour', () => history.back(), { classe: 'lien' }), el('h1', {}, r.nom),
       el('p', { class: 'doux' }, [`${r.actif_min} min actives, ${r.total_min} min en tout`, r.froid && 'se mange froid', r.congelateur_mois > 0 && `se congèle ${r.congelateur_mois} mois`].filter(Boolean).join(' · '))),
     el('div', { class: 'grande-assiette' }, assiette(r, 200)),
@@ -38,5 +38,5 @@ export default async function recette({ racine, aller, signaler, suite: [id] }) 
       copier(signaler);
       signaler(`${majuscule(r.nom.toLowerCase())} : ${r.parts} parts ajoutées au stock.`);
       aller('stock');
-    }, { classe: 'principal large', seul: true, 'data-action': 'cuisine' }) : null);
+    }, { classe: 'principal large', seul: true, 'data-action': 'cuisine' }) : null));
 }

@@ -25,7 +25,7 @@ export const aliments = {
   carotte: aliment('Carotte', 'legume', 'frais_5j', 40, 1, 0, { doux: true }),
   pomme: aliment('Pomme', 'fruit', 'frais_5j', 50, 0, 0, { piece_g: 150 }),
   noix: aliment('Noix', 'gras', 'placard', 700, 15, 67, { conditionnement_g: 200 }),
-  huile_colza: aliment('Huile de colza', 'gras', 'placard', 900, 0, 100, { conditionnement_g: 900 }),
+  huile_olive: aliment('Huile d’olive', 'gras', 'placard', 900, 0, 100, { conditionnement_g: 900 }),
 };
 
 const TOUS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -34,8 +34,8 @@ const plat = (id, base, reste = {}) => ({
   froid: true, emporter: true, feculent: { aliment: 'riz', g_par_cran: 30 }, frigo_j: 3, congelateur_mois: 0, materiel: [], etapes: ['Cuire.'], ...reste,
 });
 const lot = { parts: 4, lot: true, froid: false, congelateur_mois: 2, total_min: 60 };
-const secs = { ingredients: [{ aliment: 'pois', g: 75 }, { aliment: 'chou', g: 150 }, { aliment: 'huile_colza', g: 10 }] };
-const soja = { ingredients: [{ aliment: 'tofu', g: 180 }, { aliment: 'chou', g: 150 }, { aliment: 'huile_colza', g: 8 }] };
+const secs = { ingredients: [{ aliment: 'pois', g: 75 }, { aliment: 'chou', g: 150 }, { aliment: 'huile_olive', g: 10 }] };
+const soja = { ingredients: [{ aliment: 'tofu', g: 180 }, { aliment: 'chou', g: 150 }, { aliment: 'huile_olive', g: 8 }] };
 const oeufs = { ingredients: [{ aliment: 'oeuf', g: 100 }, { aliment: 'salade', g: 100 }], dessert: { aliment: 'skyr', g: 150 } };
 const fromage = { ingredients: [{ aliment: 'tomme', g: 35 }, { aliment: 'chou', g: 200 }], dessert: { aliment: 'skyr', g: 150 } };
 const petit = (id, type, reste) => plat(id, 'laitage', { type, parts: 1, frigo_j: 1, total_min: 5, actif_min: 5, ...reste });

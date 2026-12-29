@@ -1,4 +1,4 @@
-import { bouton, carte, choix, el, feuille } from '../modules/elements.js';
+import { bouton, carte, choix, el, feuille, presents } from '../modules/elements.js';
 import * as base from '../modules/base.js';
 import { aujourdhui, copier, proposition, situation } from '../modules/carnet.js';
 import { ajouterJours, ecrireJour } from '../moteur/dates.js';
@@ -8,7 +8,7 @@ import { detailQuantites, feuilleChanger, NOMS_MOMENTS, nomRepas, resume, texteV
 import { assiette } from '../modules/assiette.js';
 import { trouver } from '../moteur/energie.js';
 import { preparation } from './menu.js';
-import { majJournee, menuDe, situationRepas, sortirParts, typeDe } from '../modules/table.js';
+import { achetes, majJournee, menuDe, situationRepas, sortirParts, typeDe } from '../modules/table.js';
 
 export default async function demain({ racine, aller, signaler, suite: [demande] }) {
   const s = await situation(ajouterJours(aujourdhui(), 1));
@@ -24,7 +24,7 @@ export default async function demain({ racine, aller, signaler, suite: [demande]
 
   const dessiner = () => {
     const p = minutes === undefined ? null : proposition(s, minutes, place);
-    racine.replaceChildren(
+    racine.replaceChildren(...presents(
       el('header', { class: 'entete' }, el('h1', {}, majuscule(ecrireJour(s.jour)))),
       choix('Journée', [['travail', 'Je travaille'], ['libre', 'Je suis libre']], type, t => { type = t; minutes = habitude(t); place = null; dessiner(); }, 'large'),
       carte('Temps pour bouger, en minutes', choix('Temps pour bouger', TEMPS, minutes, m => { minutes = m; place = null; dessiner(); })),
@@ -35,7 +35,7 @@ export default async function demain({ racine, aller, signaler, suite: [demande]
         if (menu?.a_sortir.length) await sortirParts(aujourdhui(), menu.a_sortir.map(x => x.portion));
         copier(signaler);
         aller('aujourdhui');
-      }, { classe: 'principal large', disabled: !p || (r && !menu && !erreur), seul: true, 'data-action': 'valider' }));
+      }, { classe: 'principal large', disabled: !p || (r && !menu && !erreur), seul: true, 'data-action': 'valider' })));
   };
 
   async function calculer() {
@@ -55,7 +55,7 @@ export default async function demain({ racine, aller, signaler, suite: [demande]
         el('div', { class: 'ligne-repas' }, el('span', { class: 'marque' }, assiette(trouver(c, x.recette))), el('span', {}, el('small', {}, NOMS_MOMENTS[x.moment]), el('strong', {}, nomRepas(c, x)), el('small', {}, resume(c, x))),
           bouton('Changer', () => feuilleChanger(r, menu, x.moment, o => { menu = { ...o.journee, cle: menu.cle }; plats = { ...plats, [x.moment]: o.repas.recette }; dessiner(); }), { classe: 'lien petit', 'data-changer': x.moment })),
         el('details', {}, el('summary', {}, 'Quantités'), detailQuantites(c, x))))),
-      preparation(c, menu));
+      preparation(c, menu, achetes(r, s.jour)));
   }
 
   function carteSeance(p) {

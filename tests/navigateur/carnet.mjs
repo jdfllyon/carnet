@@ -86,8 +86,8 @@ export async function ouvrirCarnet(paquet, journal = neuf(), { reglages = {}, ra
         for (const t of ['seances', 'evenements', 'journees', 'reglages']) for (const x of await base.tout(t)) await base.supprimer(t, x.id);
         await importerContenu(contenu);
         for (const t of ['seances', 'evenements']) for (const x of donnees[t]) await base.ecrire(t, x);
-        // les explications ont leurs propres essais ; ailleurs, elles allongeraient chaque séance
-        for (const [cle, v] of Object.entries({ explications: 'jamais', ...valeurs })) await base.regler(cle, v);
+        // les explications et le guide ont leurs propres essais ; ailleurs, ils allongeraient chaque parcours
+        for (const [cle, v] of Object.entries({ explications: 'jamais', guide_vu: true, ...valeurs })) await base.regler(cle, v);
       }, p, j, r);
       await outils.rouvrir();
     },

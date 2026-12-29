@@ -10,11 +10,12 @@ import { dansLOrdre, seancesOuvertes } from '../moteur/etat.js';
 import { apercu, majuscule, nomChoix, nomSeance, nomSemaine } from './commun.js';
 import { choisirAutre } from './changer.js';
 import { carteRepas, preparation } from './menu.js';
-import { garderChoix, majJournee, situationRepas } from '../modules/table.js';
+import { achetes, garderChoix, majJournee, situationRepas } from '../modules/table.js';
 
 // Le caractère « roue dentée » dépend des polices du téléphone : on la dessine.
 function roue() {
-  return el('a', { class: 'roue', href: '#/reglages', 'aria-label': 'Réglages' }, icone('roue', 28));
+  return el('span', { class: 'coins' }, el('a', { class: 'aide', href: '#/guide', 'aria-label': 'Comment ça marche' }, icone('question', 28)),
+    el('a', { class: 'roue', href: '#/reglages', 'aria-label': 'Réglages' }, icone('roue', 28)));
 }
 
 export default async function aujourdhui({ racine, aller, signaler, rafraichir }) {
@@ -109,7 +110,7 @@ export default async function aujourdhui({ racine, aller, signaler, rafraichir }
     const c = carte('Demain', el('p', { class: 'titre petit' }, p.ferme ? 'Séances fermées' : nomChoix(p.choix)),
       el('div', { class: 'rangee' }, el('span', { class: 'doux' }, prevue.type === 'travail' ? 'journée travaillée' : 'journée libre'),
         bouton('Changer', () => aller(`demain/${prevue.type}`), { classe: 'lien' })),
-      r && prevue.menu && preparation(r.contenu, prevue.menu));
+      r && prevue.menu && preparation(r.contenu, prevue.menu, achetes(r, jour)));
     c.dataset.demain = '';
     return c;
   }

@@ -1,6 +1,9 @@
 // Fabrique les éléments de la page. Les textes deviennent toujours du texte, jamais du HTML ;
 // seule exception : les dessins, qui viennent du paquet de contenu de l'utilisateur.
 
+/** Ce qui se pose dans la page : `append` écrirait « null » pour un élément absent. */
+export const presents = (...enfants) => enfants.flat(Infinity).filter(x => x != null && x !== false).map(x => (x instanceof Node ? x : String(x)));
+
 export function el(balise, attributs = {}, ...enfants) {
   const e = document.createElement(balise);
   for (const [nom, v] of Object.entries(attributs)) {
@@ -9,7 +12,7 @@ export function el(balise, attributs = {}, ...enfants) {
     else if (nom === 'style') for (const [cle, x] of Object.entries(v)) e.style.setProperty(cle, x);
     else e.setAttribute(nom, v === true ? '' : v);
   }
-  e.append(...enfants.flat(Infinity).filter(x => x != null && x !== false).map(x => (x instanceof Node ? x : String(x))));
+  e.append(...presents(enfants));
   return e;
 }
 

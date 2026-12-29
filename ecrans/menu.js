@@ -48,11 +48,11 @@ export async function carteRepas(s, { apres, copie, changer }) {
 
 const texteFete = (c, menu) => `C’est la fête : ${trouver(c, menu.fete).nom.toLowerCase()} si tu veux.`;
 
-/** À sortir du congélateur et à préparer ce soir-là. */
-export function preparation(c, menu) {
+/** À sortir du congélateur et à préparer ce soir-là. `achetes` : ce que les courses ont déjà rapporté. */
+export function preparation(c, menu, achetes = new Set()) {
   const lignes = [
     ...menu.a_sortir.map(x => `Sortir du congélateur une part de ${trouver(c, x.recette).nom.toLowerCase()}.`),
-    ...menu.a_preparer.map(x => {
+    ...menu.a_preparer.map(x => (x.quoi === 'acheter' ? { ...x, aliments: x.aliments.filter(a => !achetes.has(a.aliment)) } : x)).filter(x => x.aliments?.length !== 0).map(x => {
       const nom = trouver(c, x.recette).nom.toLowerCase();
       if (x.quoi === 'veille') return x.etape;
       if (x.quoi === 'acheter') return `Acheter pour ${nom} : ${x.aliments.map(a => `${nomAliment(c, a.aliment).toLowerCase()} ${grammes(a.g)}`).join(', ')}.`;

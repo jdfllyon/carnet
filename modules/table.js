@@ -43,6 +43,7 @@ export async function situationRepas() {
     }),
     stock: await base.tout('stock'),
     placard: await base.tout('placard'),
+    courses: await base.tout('courses'),
     mange: journees.filter(j => j.id >= ajouterJours(lundiDe(jour), -7)).flatMap(j => Object.values(j.mange ?? {})),
   };
 }
@@ -102,7 +103,7 @@ export async function menuDuJour(s) {
   return menu;
 }
 
-const pourChoisir = async (s, jour) => ({ ...await avantDe(s, jour), reglages: s.moteur, placard: s.placard, notes: entreesDe(s, jour) });
+const pourChoisir = async (s, jour) => ({ ...await avantDe(s, jour), reglages: s.moteur, placard: [...[...achetes(s, jour)].map(id => ({ id, en_stock: true })), ...s.placard], notes: entreesDe(s, jour) });
 
 /** Les plats possibles à un moment, l'avis sur la journée, et le changement qui la rend cohérente. */
 export const optionsDe = async (s, menu, moment) => options(s.contenu, menu, moment, await pourChoisir(s, menu.jour));
@@ -115,18 +116,25 @@ export async function garderChoix(s, option) {
   const avant = journeeDe(s, jour) ?? await base.lire('journees', jour);
   return garderJour(s, jour, { menu: { ...menu, jour, cle: cle(s, menu.type) }, choix: { ...avant?.choix, [moment]: recette } });
 }
-/** Ce qu'il manque pour les plats choisis d'une semaine, à partir d'aujourd'hui : [{aliment, g}]. */
-export function choixAAcheter(s, lundi) {
-  const chez = new Set(s.placard.filter(p => p.en_stock).map(p => p.id)), total = new Map();
-  for (const j of s.journees) {
-    if (!j.choix || !j.menu || j.id < s.jour || lundiDe(j.id) !== lundi) continue;
-    for (const x of j.menu.a_preparer) {
-      if (x.quoi !== 'acheter' || j.choix[x.moment] !== x.recette || j.mange?.[x.moment]) continue;
-      for (const a of x.aliments) if (!chez.has(a.aliment)) total.set(a.aliment, (total.get(a.aliment) ?? 0) + a.g);
-    }
+/** Les repas encore à manger de plusieurs jours, tels qu'ils sont prévus ou choisis : la matière des courses. */
+export async function repasPrevus(s, jours) {
+  const liste = [];
+  for (const jour of jours) {
+    const menu = await (jour === s.jour ? menuDuJour(s) : menuDe(s, jour)), notes = entreesDe(s, jour);
+    liste.push({ jour, repas: menu.repas.filter(x => !notes[x.moment]) });
   }
-  return [...total].map(([aliment, g]) => ({ aliment, g }));
+  return liste;
 }
+
+export const cleCourse = (lundi, aliment) => `${lundi}_${aliment}`;
+/** Coché, et en quantité suffisante : un plat ajouté après les courses fait revenir l'article. */
+export function estAchete(s, lundi, aliment, besoin_g = 0) {
+  const x = s.courses.find(c => c.id === cleCourse(lundi, aliment));
+  return !!x?.coche && (x.g == null || besoin_g <= x.g + 1);
+}
+/** Les aliments cochés dans les courses de la semaine d'un jour. */
+export const achetes = (s, jour) => new Set(s.courses.filter(x => x.coche && x.id.startsWith(`${lundiDe(jour)}_`)).map(x => x.id.slice(11)));
+
 /** Laisse à nouveau l'app composer ce jour, ou change son genre (travaillé ou libre). */
 export const refaireJour = (s, jour, champs = { choix: null }) => garderJour(s, jour, { menu: null, ...champs });
 

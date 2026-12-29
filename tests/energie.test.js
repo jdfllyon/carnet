@@ -109,8 +109,8 @@ describe('regler', () => {
     }
   });
   test('un aliment déjà retiré le reste ; une part garde le mois de sa cuisson', () => {
-    const r = regler(contenu, JOUR.map(j => (j.moment === 'dejeuner' ? { ...j, recette: 'salade_pois', mois: 6, sans: ['huile_colza'] } : j)), vise(2100), 1).repas[1];
+    const r = regler(contenu, JOUR.map(j => (j.moment === 'dejeuner' ? { ...j, recette: 'salade_pois', mois: 6, sans: ['huile_olive'] } : j)), vise(2100), 1).repas[1];
     assert.deepEqual(r.valeurs.ingredients.filter(l => l.role === 'ingredient').map(l => l.aliment), ['pois', 'salade']);
-    assert.deepEqual(r.sans, ['huile_colza']);
+    assert.deepEqual(r.sans, ['huile_olive']);
   });
 });

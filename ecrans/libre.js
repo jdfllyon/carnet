@@ -1,6 +1,6 @@
 // Marche, vélo ou course : noter ce qui a été fait, sans guidage.
 
-import { bouton, carte, choix, compteur, el } from '../modules/elements.js';
+import { bouton, carte, choix, compteur, el, presents } from '../modules/elements.js';
 import * as base from '../modules/base.js';
 import { copier, situation } from '../modules/carnet.js';
 import { limiteCourse } from '../moteur/file.js';
@@ -11,7 +11,7 @@ export default async function libre({ racine, aller, signaler }) {
   const s = await situation();
   const limite = limiteCourse(s.journal.seances, s.jour);
   let activite = 'marche', minutes = 30, distance = null, remplace = false;
-  const dessiner = () => racine.replaceChildren(
+  const dessiner = () => racine.replaceChildren(...presents(
     el('header', { class: 'entete' }, bouton('Retour', () => aller('seances'), { classe: 'lien' }), el('h1', {}, 'Activité libre')),
     choix('Activité', [['marche', 'Marche'], ['velo', 'Vélo'], ['course', 'Course']], activite, v => { activite = v; dessiner(); }),
     activite === 'course' && carte('Course', el('p', {}, limite
@@ -22,7 +22,7 @@ export default async function libre({ racine, aller, signaler }) {
       el('input', { type: 'number', inputmode: 'numeric', min: 0, name: 'distance_m', value: distance, oninput: ev => { const v = ev.target.valueAsNumber; distance = v > 0 ? Math.round(v) : null; } }),
       el('small', {}, 'm'))),
     carte('Dans le programme', choix('Remplace l’endurance', [[false, 'En plus'], [true, 'Remplace l’endurance']], remplace, v => { remplace = v; dessiner(); })),
-    bouton('Enregistrer', enregistrer, { classe: 'principal large', 'data-action': 'enregistrer' }));
+    bouton('Enregistrer', enregistrer, { classe: 'principal large', 'data-action': 'enregistrer' })));
 
   let parti = false;
   async function enregistrer() {

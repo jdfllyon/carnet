@@ -1,4 +1,4 @@
-import { bouton, carte, choix, el } from '../modules/elements.js';
+import { bouton, carte, choix, el, presents } from '../modules/elements.js';
 import * as base from '../modules/base.js';
 import { copie, evenement, situation } from '../modules/carnet.js';
 import { importerContenu, recupererContenu } from '../modules/contenu.js';
@@ -60,8 +60,9 @@ export default async function reglages({ racine, aller, signaler, rafraichir }) 
   const testAttendu = ['pompes', 'complet'].includes(etat.testMuscuDu);
   const testPossible = !testRecent(etat, 'pompes_sol', s.jour, contenu.programme.tests.delai_min_jours);
 
-  racine.append(
+  racine.append(...presents(
     el('header', { class: 'entete' }, bouton('Retour', () => aller('aujourdhui'), { classe: 'lien' }), el('h1', {}, 'Réglages')),
+    carte('Comment ça marche', el('p', { class: 'doux' }, 'Le tour de l’app en images, une minute.'), bouton('Revoir le guide', () => aller('guide'), { 'data-action': 'guide' })),
     carte('Profil', el('p', {}, [profil.sexe, profil.age && `${profil.age} ans`, profil.taille_cm && `${profil.taille_cm} cm`, profil.poids_kg && `${profil.poids_kg} kg`].filter(Boolean).join(', ') || 'Non renseigné.'),
       el('p', { class: 'doux' }, 'Vient du fichier de contenu.')),
     carte('Explications des gestes', el('p', { class: 'doux' }, 'La vidéo et le pas à pas, juste avant chaque exercice.'),
@@ -105,5 +106,5 @@ export default async function reglages({ racine, aller, signaler, rafraichir }) 
         if (!await navigator.storage?.persist?.()) signaler('Refusé pour l’instant. Installer l’app sur l’écran d’accueil aide.');
         await rafraichir();
       })),
-    carte('Version', el('p', {}, version ? `Carnet ${version}` : 'Carnet, sans copie hors ligne.')));
+    carte('Version', el('p', {}, version ? `Carnet ${version}` : 'Carnet, sans copie hors ligne.'))));
 }

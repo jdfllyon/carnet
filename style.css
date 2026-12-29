@@ -198,7 +198,7 @@ ul { list-style: none; padding: 0; }
 @media (prefers-reduced-motion: reduce) { .metronome i { animation: none; } }
 
 /* Réglages, historique, fiches */
-.roue { display: grid; place-items: center; min-width: 48px; min-height: 48px; font-size: 1.8rem; text-decoration: none; color: var(--doux); align-self: center; }
+.roue, .aide { display: grid; place-items: center; min-width: 48px; min-height: 48px; font-size: 1.8rem; text-decoration: none; color: var(--doux); align-self: center; }
 input[type=text], input[type=password] { font: inherit; width: 100%; min-height: 48px; padding: 6px 12px; color: var(--encre); background: var(--papier); border: 1.5px solid var(--trait); border-radius: 12px; }
 .ligne-elastique { display: flex; gap: 8px; align-items: center; }
 .ligne-correction { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
@@ -401,3 +401,28 @@ img.plat { display: block; aspect-ratio: 4 / 3; object-fit: cover; border-radius
 .choix.geant button { min-height: 84px; flex: 1 1 0; font-size: 1.4rem; }
 
 @media (max-width: 350px) { .vignettes.trois { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Le guide */
+.coins { display: flex; }
+.ecran-guide .tete-carte { min-height: 48px; align-items: center; }
+.ecran-guide { max-width: 640px; width: 100%; margin: 0 auto; }
+.apercu { display: grid; gap: 14px; padding: 16px; border: 2px solid var(--trait); border-radius: 24px; background: var(--feuille); overflow: hidden; }
+.apercu .scene .demo { max-height: 34dvh; }
+.apercu .vignettes li { align-content: start; gap: 4px; border-radius: var(--rayon); }
+.apercu .vignettes small { text-align: center; }
+.apercu .image-plat { border-radius: 10px; overflow: hidden; max-height: 14dvh; }
+.apercu .tuile { width: 100%; }
+.apercu .bouton { display: grid; place-items: center; text-align: center; }
+.apercu .bouton.tuile { justify-items: start; text-align: left; }
+.apercu .tuile-guide { justify-items: center; width: 130px; justify-self: center; }
+.barre-guide { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: .8rem; text-align: center; color: var(--doux); }
+.barre-guide span { display: grid; justify-items: center; padding: 6px 0; border-radius: 12px; }
+.barre-guide .ici { color: var(--vert); font-weight: 700; }
+.grand-dessin { display: flex; justify-content: center; gap: 24px; padding: 20px 0; color: var(--vert); }
+.montre { outline: 4px solid var(--effort); outline-offset: 3px; animation: montre 1.4s ease-in-out infinite; }
+.barre-guide .montre { outline-offset: -2px; }
+.rangee.montre { border-radius: 14px; }
+@keyframes montre { 50% { outline-color: #D9480F55; } }
+@media (prefers-reduced-motion: reduce) { .montre { animation: none; } }
+.ecran-guide h1:focus { outline: none; }
+.bande a { display: grid; gap: 4px; color: inherit; text-decoration: none; }

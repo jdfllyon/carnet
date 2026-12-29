@@ -1,18 +1,46 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listeCourses } from '../moteur/courses.js';
-import { semaineRepas } from '../moteur/repas.js';
+import { assaisonnements, listeCourses } from '../moteur/courses.js';
+import { apresJournee, prevoirJournee } from '../moteur/repas.js';
+import { ajouterJours } from '../moteur/dates.js';
 import { cuisiner } from '../moteur/stock.js';
-import { trouver } from '../moteur/energie.js';
+import { quantites, trouver, valeurs } from '../moteur/energie.js';
 import { contenuRepas } from './exemples/repas.js';
 
-const contenu = contenuRepas(), semaine = semaineRepas(contenu, '2027-01-04');
+const contenu = contenuRepas();
 const articles = blocs => Object.fromEntries(blocs.flatMap(b => b.articles.map(a => [a.aliment, a])));
+const MIJOTE = trouver(contenu, 'mijote');
 
-test('trois blocs, chaque aliment à sa place', () => {
+/** Les menus de `n` jours, comme l'app les prévoit. */
+function menus(jour, n, { stock = [], mange = [], ...reste } = {}) {
+  const liste = [];
+  for (let i = 0; i < n; i++) {
+    const j = prevoirJournee(contenu, { jour: ajouterJours(jour, i), stock, mange, ...reste });
+    ({ stock, mange } = apresJournee(contenu, { stock, mange }, j));
+    liste.push(j);
+  }
+  return liste;
+}
+const repas = (id, champs = {}) => ({ moment: 'diner', recette: id, mois: 1, portion: null, cuisson: { parts: 1, congeler: 0 }, crans: 2, sans: [], valeurs: valeurs(contenu, trouver(contenu, id), { mois: 1 }), ...champs });
+const jour = (...liste) => [{ jour: '2027-01-04', repas: liste }];
+const semaine = menus('2027-01-04', 7);
+
+test('quatre rayons, chaque aliment à sa place', () => {
   const l = listeCourses(contenu, semaine);
-  assert.deepEqual(l.map(b => b.id), ['placard', 'frais', 'fragile']);
-  assert.ok(l[0].articles.some(a => a.aliment === 'pois') && l[1].articles.some(a => a.aliment === 'tofu') && l[2].articles.some(a => a.aliment === 'salade'));
+  assert.deepEqual(l.map(b => b.id), ['primeur', 'frais', 'surgele', 'placard']);
+  const rayon = Object.fromEntries(l.flatMap(b => b.articles.map(a => [a.aliment, b.id])));
+  assert.equal(rayon.pois, 'placard');
+  assert.equal(rayon.tofu, 'frais');
+  assert.equal(rayon.chou, 'primeur');
+  const a = articles(listeCourses(contenu, jour(repas('omelette'))));
+  assert.equal(a.salade.besoin_g, 100);
+  assert.equal(a.salade.fragile, true);
+  assert.equal(a.oeuf.fragile, false);
+});
+test('tout ce que le menu demande est dans la liste, et rien d’autre', () => {
+  const a = articles(listeCourses(contenu, semaine));
+  const demandes = new Set(semaine.flatMap(j => j.repas).flatMap(x => x.valeurs.ingredients.map(l => l.aliment)));
+  assert.deepEqual(Object.keys(a).sort(), [...demandes].sort());
 });
 test('paquets entiers, pièces entières, jamais moins que le besoin', () => {
   const a = articles(listeCourses(contenu, semaine));
@@ -20,45 +48,57 @@ test('paquets entiers, pièces entières, jamais moins que le besoin', () => {
   assert.equal(a.pois.achat_g % 500, 0);
   assert.equal(a.pomme.achat_g, a.pomme.pieces * 150);
   assert.equal(a.chou.achat_g % 50, 0);
-  assert.equal(a.tomme.a_verifier, true);
-  assert.deepEqual(a.tomme.produits, ['Tomme d’essai']);
+  const o = articles(listeCourses(contenu, jour(repas('omelette')))).oeuf;
+  assert.deepEqual([o.pieces, o.paquets, o.achat_g], [2, 1, 300]);
+  const t = articles(listeCourses(contenu, jour(repas('gratin')))).tomme;
+  assert.equal(t.a_verifier, true);
+  assert.deepEqual(t.produits, ['Tomme d’essai']);
 });
-test('les lots comptent quatre parts', () => {
-  const a = articles(listeCourses(contenu, semaine, cuisiner([], trouver(contenu, 'mijote'), '2027-01-02')));
-  // braisé : 4 parts ; tofu sauté : 1 part
-  assert.equal(a.tofu.besoin_g, 5 * 180);
-  // mijoté : 4 parts ; salade et bol : 1 part chacun ; les parts en stock ne redemandent pas de pois
-  assert.equal(a.pois.besoin_g, 6 * 75);
+test('un lot s’achète en entier le jour où il se cuisine, féculent des autres parts à part', () => {
+  const a = articles(listeCourses(contenu, jour(repas('mijote', { cuisson: { parts: 4, congeler: 2 } }))));
+  assert.equal(a.pois.besoin_g, 4 * 75);
+  assert.equal(a.riz.besoin_g, 60);
+});
+test('le féculent cuit dans le plat compte pour tout le lot, le fromage du service pour la seule part mangée', () => {
+  assert.equal(articles(listeCourses(contenu, jour(repas('tarte', { cuisson: { parts: 4, congeler: 2 } })))).pate.besoin_g, 4 * 60);
+  const soupe = articles(listeCourses(contenu, jour(repas('soupe', { cuisson: { parts: 4, congeler: 2 } }))));
+  assert.equal(soupe.pois.besoin_g, 4 * 75);
+  assert.equal(soupe.tomme.besoin_g, 20);
+});
+test('une part déjà cuite ne demande que son accompagnement', () => {
+  const part = id => articles(listeCourses(contenu, jour(repas(id, { portion: 'p', cuisson: null }))));
+  assert.deepEqual(Object.keys(part('mijote')), ['riz']);
+  assert.deepEqual(Object.keys(part('soupe')).sort(), ['riz', 'tomme']);
+  assert.deepEqual(Object.keys(part('tarte')), ['skyr']);
+});
+test('sur deux semaines, chaque part cuisinée est achetée une fois', () => {
+  const quinze = menus('2027-01-04', 14, { stock: cuisiner([], MIJOTE, '2027-01-03') });
+  const parts = quinze.flatMap(j => j.repas).filter(x => !x.portion && trouver(contenu, x.recette).ingredients.some(i => i.aliment === 'pois')).reduce((n, x) => n + (x.cuisson?.parts ?? 1), 0);
+  assert.ok(quinze.flatMap(j => j.repas).some(x => x.portion));
+  assert.equal(articles(listeCourses(contenu, quinze)).pois.besoin_g, parts * 75);
 });
 test('ce qui est au placard ne s’achète pas', () => {
-  const placard = [{ id: 'riz', en_stock: true }, { id: 'noix', en_stock: false }];
-  const a = articles(listeCourses(contenu, semaine, [], placard));
+  const a = articles(listeCourses(contenu, semaine, [{ id: 'riz', en_stock: true }, { id: 'noix', en_stock: false }]));
   assert.equal(a.riz, undefined);
   assert.ok(a.noix);
 });
-test('sans parts cuites, les repas de placard des premiers jours sont dans la liste', () => {
-  const sans = articles(listeCourses(contenu, semaine));
-  assert.ok(sans.pois.recettes.includes('conserve'));
-  const avec = articles(listeCourses(contenu, semaine, cuisiner([], trouver(contenu, 'mijote'), '2027-01-02')));
-  assert.ok(!avec.pois.recettes.includes('conserve'));
+test('un repas sans recette, ou aucun repas, ne casse rien', () => {
+  assert.deepEqual(listeCourses(contenu, jour({ moment: 'diner', recette: null, valeurs: null })).flatMap(b => b.articles), []);
+  assert.deepEqual(listeCourses(contenu, []).flatMap(b => b.articles), []);
 });
-test('les réglages valent pour la liste : ni œufs, ni soja, ni fromage refusés, et toujours 14 repas', () => {
-  const de = reglages => articles(listeCourses(contenu, semaine, [], [], { reglages }));
-  assert.ok(de({}).oeuf && de({}).tofu && de({}).tomme);
-  assert.equal(de({ oeufs_max: 0 }).oeuf, undefined);
-  assert.equal(de({ soja_max: 0 }).tofu, undefined);
-  assert.equal(de({ sans: ['tomme'] }).tomme, undefined);
-  assert.ok(de({ soja_max: 0 }).riz.besoin_g > 0.8 * de({}).riz.besoin_g);
+test('les quantités d’un repas sont celles de son menu, pas celles de la fiche', () => {
+  const x = repas('bol_pois', { crans: 4, valeurs: valeurs(contenu, trouver(contenu, 'bol_pois'), { crans: 4, mois: 1 }) });
+  assert.equal(articles(listeCourses(contenu, jour(x))).riz.besoin_g, 120);
+  assert.equal(quantites(trouver(contenu, 'bol_pois')).find(l => l.aliment === 'riz').g, 60);
 });
-test('sans congélateur, un lot ne fait que trois parts', () => {
-  const a = articles(listeCourses(contenu, semaine, cuisiner([], trouver(contenu, 'mijote'), '2027-01-03'), [], { reglages: { cuisine: { congelateur: false } } }));
-  assert.ok(a.tofu.besoin_g < 5 * 180);
-});
-test('une part périmée ne remplace pas un repas à acheter', () => {
-  const vieilles = cuisiner([], trouver(contenu, 'mijote'), '2026-12-20', { congeler: 0 });
-  assert.deepEqual(listeCourses(contenu, semaine, vieilles), listeCourses(contenu, semaine, []));
-});
-test('la quantité de féculent suit la cible', () => {
-  const pour = cible => articles(listeCourses(contenu, semaine, [], [], { besoins: { cible, proteines: 110, proteines_min: 105 } })).riz.besoin_g;
-  assert.ok(pour(2500) > pour(2000));
+test('les assaisonnements viennent des étapes des plats à cuisiner', () => {
+  const c = contenuRepas(), avec = (id, etapes) => { trouver(c, id).etapes = etapes; };
+  avec('bol_pois', ['Faire revenir avec l’ail, le curry doux et du cumin.', 'Saler, poivrer. Le détail du travail ne compte pas.']);
+  avec('omelette', ['Ajouter du paprika fumé doux et de l’ail.']);
+  avec('mijote', ['Ajouter du thym.']);
+  const de = (...liste) => assaisonnements(c, jour(...liste)).map(a => a.nom);
+  assert.deepEqual(de(repas('bol_pois'), repas('omelette')), ['Ail', 'Cumin', 'Curry doux', 'Paprika fumé doux', 'Sel et poivre']);
+  assert.deepEqual(de(repas('mijote', { portion: 'p', cuisson: null })), []);
+  assert.deepEqual(de(repas('omelette')), ['Ail', 'Paprika fumé doux', 'Sel et poivre']);
+  assert.ok(assaisonnements(c, jour(repas('omelette'))).every(a => a.aliment.startsWith('epice_')));
 });
