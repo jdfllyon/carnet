@@ -10,7 +10,13 @@ export const CRANS_FICHE = 2;         // crans pour lesquels les fiches sont éc
 const CRANS = [1, 2, 3, 4];
 
 // Ce qui complète le féculent : un laitage maigre pour les protéines, puis des noix et de l'huile au-delà de 4 crans.
-export const LAITAGE = { aliment: 'skyr', g: 185, role: 'laitage' };
+export const LAITAGE_G = 185;
+const plancherDuContenu = p => (p?.proteines_min_par_kg ? Math.ceil(p.proteines_min_par_kg * p.poids_kg) : Infinity);
+/** Le contenu peut demander une portion plus petite. Un objectif de protéines plus haut, comme en déficit, garde la grande. */
+export function laitage(contenu, besoin) {
+  const petite = besoin.proteines_min <= plancherDuContenu(contenu.profil);
+  return { aliment: 'skyr', g: (petite && contenu.profil?.laitage_g) || LAITAGE_G, role: 'laitage' };
+}
 export const PAIN = { aliment: 'pain_complet', g: 45, role: 'feculent' };
 export const NOIX = { aliment: 'noix', g: 15, role: 'gras' };
 const HUILE = { aliment: 'huile_olive', g: 10, role: 'gras' };
@@ -53,7 +59,9 @@ export function besoins(profil, sport, ecart = 0, correction = 0) {
   const maintien = r * profil.activite + sport + correction;
   const cible = maintien * (1 + ecart);
   const proteines = dizaineAuDessus((ecart < 0 ? EN_DEFICIT : SANS_DEFICIT).par_kg * profil.poids_kg);
-  return { repos: r, maintien, cible, proteines, proteines_min: proteines - 5, lipides: lipides(profil, cible) };
+  // sans déficit, le contenu peut fixer un minimum plus bas que l'objectif
+  const plancher = ecart >= 0 ? plancherDuContenu(profil) : Infinity;
+  return { repos: r, maintien, cible, proteines, proteines_min: Math.min(proteines - 5, plancher), lipides: lipides(profil, cible) };
 }
 
 export const trouver = (contenu, id) => contenu.recettes.find(r => r.id === id) ?? null;
@@ -145,6 +153,7 @@ export function regler(contenu, repas, besoin, mois) {
     };
   });
   const de = moment => liste.find(x => x.r.moment === moment);
+  const LAITAGE = laitage(contenu, besoin);
   const existe = a => !!contenu.aliments[a.aliment];
 
   // Le laitage va d'abord au repas principal qui en a le moins, puis à l'autre, puis à la collation.

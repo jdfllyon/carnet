@@ -3,7 +3,7 @@
 
 import { ajouterJours, ecartJours, lundiDe, rangDansSemaine } from './dates.js';
 import {
-  additionner, alimentDuMois, besoins as calculerBesoins, CRANS_FICHE, estOleagineux, quantites, regler, sportMoyen,
+  additionner, alimentDuMois, besoins as calculerBesoins, CRANS_FICHE, estOleagineux, laitage, quantites, regler, sportMoyen,
   TOLERANCE as TOLERANCE_KCAL, trouver, valeurs,
 } from './energie.js';
 import { A_CONGELER, cuisiner, manger, peutCongeler } from './stock.js';
@@ -174,12 +174,18 @@ function plancher(contenu, recette) {
   const { kcal, proteines } = valeurs(contenu, recette, { crans, sans });
   return { kcal, proteines };
 }
-const LAITAGE_KCAL = 105, LAITAGE_PROTEINES = 17.5;
+
+/** Ce qu'apporte le laitage maigre qui complète un repas. Sans lui dans la table, une valeur type. */
+function valeursDuLaitage(contenu, b) {
+  const l = laitage(contenu, b), a = contenu.aliments[l.aliment];
+  return { kcal: (a?.kcal ?? 57) * l.g / 100, proteines: (a?.proteines ?? 9.5) * l.g / 100 };
+}
 
 /** Ces deux plats permettent-ils encore de tenir la cible, protéines comprises ? */
-function tropRiche(f, g, leger, b) {
+function tropRiche(contenu, f, g, leger, b) {
+  const maigre = valeursDuLaitage(contenu, b);
   const manque = b.proteines_min - f.plancher.proteines - g.plancher.proteines - leger.proteines;
-  return f.plancher.kcal + g.plancher.kcal + leger.kcal + LAITAGE_KCAL * Math.max(0, Math.ceil(manque / LAITAGE_PROTEINES)) > b.cible + TOLERANCE_KCAL;
+  return f.plancher.kcal + g.plancher.kcal + leger.kcal + maigre.kcal * Math.max(0, Math.ceil(manque / maigre.proteines)) > b.cible + TOLERANCE_KCAL;
 }
 
 /** Ce que la semaine offre à cuisiner, une fois les réglages appliqués. */
@@ -354,7 +360,7 @@ function prevoir(contenu, { jour, type, stock, mange, r, b: besoin }) {
         const p = a.x.apports, q = b.x.apports;
         let cout = e.cout + a.prix + b.prix + PRIX.quota * (total3(r, c.oeufs + p.oeufs + q.oeufs, c.soja + p.soja + q.soja, c.fromage + p.fromage + q.fromage) - deja);
         if (f.recette.base === g.recette.base || (p.soja && q.soja)) cout += PRIX.meme_base;
-        if (tropRiche(f, g, offre.leger, besoin)) cout += PRIX.trop_riche;
+        if (tropRiche(contenu, f, g, offre.leger, besoin)) cout += PRIX.trop_riche;
         if (a.x.parts >= 3 && b.x.parts >= 3) cout += PRIX.second_lot;
         const suite = manquera({ oeufs: c.oeufs + p.oeufs + q.oeufs, soja: c.soja + p.soja + q.soja, fromage: c.fromage + p.fromage + q.fromage }, r, 6 - rangDansSemaine(d));
         suivants.push({ e, choix: [a.x, b.x], cout, estime: cout + suite });

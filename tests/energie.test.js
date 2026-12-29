@@ -23,6 +23,20 @@ describe('besoins', () => {
     proche(b.cible, a.maintien * 0.9);
     assert.deepEqual([a.proteines, a.proteines_min, b.proteines, b.proteines_min], [110, 105, 120, 115]);
   });
+  test('le contenu peut fixer un minimum de protéines plus bas, sauf en déficit', () => {
+    const p = { ...profil, proteines_min_par_kg: 1.5 };
+    assert.deepEqual([besoins(p, 0).proteines, besoins(p, 0).proteines_min], [110, 90]);
+    assert.equal(besoins(p, 0, -0.1).proteines_min, 115);
+    assert.equal(besoins({ ...p, proteines_min_par_kg: 3 }, 0).proteines_min, 105);
+  });
+  test('la quantité de laitage ajoutée vient du contenu', () => {
+    const c = contenuRepas(), manque = { cible: 2000, proteines: 140, proteines_min: 135 };
+    const skyr = x => regler(x, JOUR, manque, 1).repas.flatMap(r => r.ajouts).filter(a => a.role === 'laitage').map(a => a.g);
+    assert.ok(skyr(c).length > 0 && skyr(c).every(g => g === 185));
+    const avec = par_kg => skyr({ ...c, profil: { ...c.profil, laitage_g: 125, proteines_min_par_kg: par_kg } });
+    assert.ok(avec(2.3).length > 0 && avec(2.3).every(g => g === 125));
+    assert.ok(avec(1.6).every(g => g === 185));
+  });
   test('lipides : 0,8 g par kilo au moins, un quart des calories sinon', () => {
     assert.equal(besoins({ ...profil, activite: 0.9 }, 0).lipides, 48);
     proche(besoins(profil, 0).lipides, 1351.5 * 1.5 / 36);
