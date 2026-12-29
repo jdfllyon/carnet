@@ -96,6 +96,11 @@ describe('regler', () => {
     assert.equal(laitages(regler(contenu, JOUR, vise(2100, 400), 1)), 2);
     assert.equal(regler(contenu, JOUR, vise(2100, 400), 1).atteint, false);
   });
+  test('l’huile qui complète va au déjeuner, jamais au dîner', () => {
+    const r = regler(contenu, JOUR, vise(3300), 1).repas;
+    assert.ok(r.find(x => x.moment === 'dejeuner').ajouts.some(a => a.aliment === 'huile_olive'));
+    assert.ok(!r.find(x => x.moment === 'diner').ajouts.some(a => a.aliment === 'huile_olive'));
+  });
   test('au-delà de 4 crans partout, des noix ou de l’huile', () => {
     const r = regler(contenu, JOUR, vise(3150), 1);
     assert.ok(r.repas.every(x => x.crans === null || x.crans === 4));

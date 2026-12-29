@@ -61,6 +61,8 @@ test('séance prévue : envoyée à Skiff, reçue, notée', options, async t => 
     await o.aller(`skiff/${code}`);
     await o.toucher('[aria-label="Cran retenu"] [data-valeur="6"]');
     await o.toucher('[aria-label="Gêne au dos"] [data-valeur="1"]');
+    // la note s'écrit après l'appui : attendre qu'elle soit gardée avant de recevoir le résultat une seconde fois
+    await o.nav.attendre(async () => (await (await import('/modules/base.js')).tout('seances')).some(x => x.en_cours?.saisie?.dos === 1));
     assert.equal(await o.nav.evaluer(() => document.querySelector('[name="distance_m"]').value), '5200');
     await o.aller(`skiff/${code}`);
     await o.nav.attendre(() => location.hash === '#/seance' && document.querySelector('[data-action="enregistrer"]'));

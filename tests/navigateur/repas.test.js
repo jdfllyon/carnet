@@ -28,7 +28,7 @@ test('une semaine de repas', options, async t => {
     await o.nav.attendre(`(async () => Object.keys((await (await import('/modules/base.js')).lire('journees', '${jour}'))?.mange ?? {}).length === 4)()`, { delai: 20000 });
     await o.visible('[data-total]');
   };
-  const lendemain = async () => { await o.avancer(86400); await o.rouvrir(); await o.aller('aujourdhui'); await o.visible('[data-repas="diner"]'); };
+  const lendemain = async () => { await o.avancer(86400); await o.rouvrir(); await o.visible('[data-repas="diner"]'); };   // un second affichage déplacerait le bouton sous le doigt
 
   await t.test('les courses, à cocher', async () => {
     await o.aller('courses/cette');

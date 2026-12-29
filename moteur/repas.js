@@ -142,8 +142,9 @@ export const emportable = (recette, r) => recette.emporter && (recette.froid || 
 const PRIX = {
   meme_base: 200, quota: 300, perdue: 30,
   hors_paquet: 9, placard: 4, froid_la_veille: 8, cuisson: 1, second_lot: 4, longue_un_soir: 3, double: 3,
-  hier: 2, encore: 3, sobre: 1, manquera: 60, trop_riche: 40, legumes_secs: 60, lot_oublie: 20, congelateur: 5, congelateur_plein: 6, fragile: 0.4, avance: 1.5,
+  hier: 2, encore: 3, sobre: 1, manquera: 60, trop_riche: 40, legumes_secs: 60, lot_oublie: 20, congelateur: 5, congelateur_plein: 6, fragile: 0.4, avance: 1.5, gras_le_soir: 2,
 };
+export const GRAS_DU_SOIR = 22;         // g de lipides : au-delà, un plat passe plutôt au déjeuner
 const HORIZON = 3, LARGEUR = 14;
 const LS_SEMAINE = [5, 8];
 
@@ -159,7 +160,7 @@ export function fiches(contenu) {
   if (!memoire.has(contenu)) {
     memoire.set(contenu, new Map(contenu.recettes.map(recette => [recette.id, {
       recette, apports: apports(contenu, recette), rapide: recette.file === 'travail' && recette.actif_min <= RAPIDE_MIN,
-      sobre: sobre(contenu, recette), plancher: plancher(contenu, recette),
+      sobre: sobre(contenu, recette), plancher: plancher(contenu, recette), lipides: valeurs(contenu, recette).lipides,
     }])));
   }
   return memoire.get(contenu);
@@ -344,7 +345,8 @@ function prevoir(contenu, { jour, type, stock, mange, r, b: besoin }) {
     for (const e of etats) {
       const o = { jour: d, type: t, semaine, offre, r };
       const midi = facons(contenu, e, { ...o, moment: 'dejeuner' }).map(x => ({ x, prix: prixSeul(e, x) }));
-      const soir = facons(contenu, e, { ...o, moment: 'diner' }).map(x => ({ x, prix: prixSeul(e, x) }));
+      // le gras du soir ne pèse que sur le jour à décider : les suivants servent à tenir la semaine
+      const soir = facons(contenu, e, { ...o, moment: 'diner' }).map(x => ({ x, prix: prixSeul(e, x) + (n ? 0 : PRIX.gras_le_soir) * Math.max(0, x.f.lipides - GRAS_DU_SOIR) }));
       const c = e.comptes, deja = depasse(c, r);
       for (const a of midi) for (const b of soir) {
         const f = a.x.f, g = b.x.f;

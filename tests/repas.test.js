@@ -111,6 +111,15 @@ describe('la veille', () => {
     const vieille = cuisiner([], trouver(contenu, 'bol_pois'), ajouterJours(LUNDI, -3), { parts: 1 });
     assert.ok(prevoirJournee(contenu, { jour: LUNDI, stock: [...lot, ...vieille] }).repas.some(x => x.portion === vieille[0].id));
   });
+  test('de deux plats prêts un jour libre, le plus gras se mange à midi', () => {
+    for (const [gras, leger] of [['mijote', 'braise'], ['braise', 'mijote']]) for (const ordre of [[gras, leger], [leger, gras]]) {
+      const c = contenuRepas();
+      trouver(c, gras).ingredients.push({ aliment: 'noix', g: 25 });
+      const stock = ordre.reduce((s, id) => cuisiner(s, trouver(c, id), ajouterJours(LUNDI, -3), { congeler: 0 }), []);
+      const j = prevoirJournee(c, { jour: LUNDI, type: 'libre', stock });
+      assert.deepEqual([de(j, 'dejeuner').recette, de(j, 'diner').recette], [gras, leger], ordre.join());
+    }
+  });
   test('une part périmée n’est jamais proposée', () => {
     const perimee = cuisiner([], trouver(contenu, 'bol_pois'), ajouterJours(LUNDI, -4));
     assert.ok(prevoirJournee(contenu, { jour: LUNDI, stock: perimee }).repas.every(x => !x.portion));

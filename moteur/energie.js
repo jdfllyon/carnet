@@ -14,7 +14,7 @@ export const LAITAGE = { aliment: 'skyr', g: 185, role: 'laitage' };
 export const PAIN = { aliment: 'pain_complet', g: 45, role: 'feculent' };
 export const NOIX = { aliment: 'noix', g: 15, role: 'gras' };
 const HUILE = { aliment: 'huile_olive', g: 10, role: 'gras' };
-const GRAS = [['collation', NOIX], ['petit_dejeuner', NOIX], ['dejeuner', HUILE], ['diner', HUILE]];
+const GRAS = [['collation', NOIX], ['petit_dejeuner', NOIX], ['dejeuner', HUILE], ['dejeuner', HUILE]];
 const ECHANGES_MAX = 2;
 
 const SANS_DEFICIT = { par_kg: 1.8 }, EN_DEFICIT = { par_kg: 2 };
